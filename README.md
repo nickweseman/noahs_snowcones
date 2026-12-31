@@ -2,9 +2,12 @@
 
 A super simple, kid-friendly pretend snowcone shop (`snowcones.nickweseman.com`).
 
-- **Product:** Snowcones — $2 each
+- **Product:** Snowcones, $2 single flavor or $2.50 half & half (two flavors in one cone)
 - **Flavors:** Grape, Tiger's Blood, Lemon Lime, and Cotton Candy
-- **Checkout:** Pretend credit card form with no validation, just for fun
+- **Checkout:** Customer Name + pretend credit card form with no validation, plus coupon codes
+- **Admin Portal:** Same URL (header button). Daily prep counts per flavor, all orders with
+  Mark Made, and a coupon code manager (price override, including free)
+- **Storage:** Browser `localStorage` only (orders and coupons stay on the device they were entered on)
 
 ## Development
 
@@ -17,6 +20,8 @@ npm run build
 
 ## Deploy & Rollback
 
-- **Deploy:** Push to `master` auto-deploys to Cloudflare Pages (`npm run build`, output directory `dist`).
-- **Rollback:** Roll back to any previous deployment in Cloudflare Pages or `git revert <sha>` and push to `master`.
+- **Deploy:** Push to `master` auto-deploys to Cloudflare Pages (`npm run build`, output directory
+  `dist`). Not connected yet; see `AGENTS.md` → Where work picks up next.
+- **Rollback:** Roll back to a previous deployment in Cloudflare Pages, or `git revert <sha>` and push
+  to `master`.
 - **Secrets required:** None (static public site, no Cloudflare Access).

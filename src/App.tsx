@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
   addToCart,
+  formatItemLabel,
   formatPrice,
   getCartTotal,
   getItemCount,
+  getItemUnitPrice,
   removeFromCart,
   updateQuantity,
   type CartItem,
@@ -18,7 +20,7 @@ import {
   upsertCoupon,
   type Coupon,
 } from './coupons';
-import { FLAVORS, SNOWCONE_PRICE, getFlavorById } from './flavors';
+import { FLAVORS, HALF_AND_HALF_PRICE, SNOWCONE_PRICE, getFlavorById } from './flavors';
 import {
   buildOrder,
   deleteOrder,
@@ -47,7 +49,9 @@ function formatCouponPriceLabel(pricePerSnowcone: number): string {
 
 export function App() {
   const [screen, setScreen] = useState<Screen>('shop');
+  const [isHalfAndHalf, setIsHalfAndHalf] = useState<boolean>(false);
   const [selectedFlavorId, setSelectedFlavorId] = useState<string>(FLAVORS[0].id);
+  const [secondFlavorId, setSecondFlavorId] = useState<string>(FLAVORS[1].id);
   const [qty, setQty] = useState<number>(1);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [customerName, setCustomerName] = useState<string>('');
@@ -72,16 +76,43 @@ export function App() {
   }, [coupons]);
 
   const selectedFlavor = getFlavorById(selectedFlavorId);
+  const selectedSecondFlavor = isHalfAndHalf ? getFlavorById(secondFlavorId) : undefined;
+  const currentConePrice = isHalfAndHalf ? HALF_AND_HALF_PRICE : SNOWCONE_PRICE;
   const itemCount = getItemCount(cart);
-  const regularTotal = getCartTotal(cart, SNOWCONE_PRICE);
+  const regularTotal = getCartTotal(cart);
   const activeCoupon = appliedCouponCode ? findCoupon(coupons, appliedCouponCode) ?? null : null;
-  const effectiveUnitPrice = activeCoupon ? activeCoupon.pricePerSnowcone : SNOWCONE_PRICE;
-  const total = getCartTotal(cart, effectiveUnitPrice);
+  const total = getCartTotal(cart, activeCoupon ? activeCoupon.pricePerSnowcone : null);
   const prepSummary = getPrepSummary(orders);
 
+  function handleSelectFirstFlavor(id: string) {
+    if (isHalfAndHalf && id === secondFlavorId) {
+      setSecondFlavorId(selectedFlavorId);
+    }
+    setSelectedFlavorId(id);
+  }
+
+  function handleSelectSecondFlavor(id: string) {
+    if (id === selectedFlavorId) {
+      setSelectedFlavorId(secondFlavorId);
+    }
+    setSecondFlavorId(id);
+  }
+
+  function handleToggleHalfAndHalf(nextHalf: boolean) {
+    setIsHalfAndHalf(nextHalf);
+    if (nextHalf && secondFlavorId === selectedFlavorId) {
+      const other = FLAVORS.find((f) => f.id !== selectedFlavorId) ?? FLAVORS[1];
+      setSecondFlavorId(other.id);
+    }
+  }
+
   function handleAddToCart() {
-    setCart((prev) => addToCart(prev, selectedFlavor.id, qty));
-    setJustAdded(`${qty} ${selectedFlavor.name}`);
+    const secondId = isHalfAndHalf ? secondFlavorId : undefined;
+    setCart((prev) => addToCart(prev, selectedFlavor.id, qty, secondId));
+    const label = selectedSecondFlavor
+      ? `${qty} × 1/2 ${selectedFlavor.name} + 1/2 ${selectedSecondFlavor.name}`
+      : `${qty} ${selectedFlavor.name}`;
+    setJustAdded(label);
     setQty(1);
     window.setTimeout(() => setJustAdded(null), 1600);
   }
@@ -146,7 +177,9 @@ export function App() {
 
   function handleStartOver() {
     setCompletedOrder(null);
+    setIsHalfAndHalf(false);
     setSelectedFlavorId(FLAVORS[0].id);
+    setSecondFlavorId(FLAVORS[1].id);
     setQty(1);
     setScreen('shop');
   }
@@ -165,6 +198,10 @@ export function App() {
     return b.createdAt.localeCompare(a.createdAt);
   });
 
+  const stageBackground = selectedSecondFlavor
+    ? `linear-gradient(90deg, ${selectedFlavor.accentColor} 0%, ${selectedFlavor.accentColor} 50%, ${selectedSecondFlavor.accentColor} 50%, ${selectedSecondFlavor.accentColor} 100%)`
+    : selectedFlavor.accentColor;
+
   return (
     <div className="page">
       <header className="header">
@@ -178,10 +215,13 @@ export function App() {
             }}
             aria-label="Noah's Snowcones Home"
           >
-            <SnowconeArt flavor={selectedFlavor} size={46} />
+            <SnowconeArt flavor={selectedFlavor} secondFlavor={selectedSecondFlavor} size={46} />
             <div className="brand-text">
               <h1>Noah&apos;s Snowcones</h1>
-              <span className="price-pill">All Snowcones {formatPrice(SNOWCONE_PRICE)}!</span>
+              <span className="price-pill">
+                {formatPrice(SNOWCONE_PRICE)} Single · {formatPrice(HALF_AND_HALF_PRICE)} Half &amp;
+                Half!
+              </span>
             </div>
           </button>
 
@@ -219,18 +259,62 @@ export function App() {
         {screen === 'shop' && (
           <>
             <section className="card product-card" aria-label="Build your snowcone">
-              <div className="cone-stage" style={{ backgroundColor: selectedFlavor.accentColor }}>
-                <SnowconeArt flavor={selectedFlavor} size={156} className="cone-float" />
+              <div className="cone-stage" style={{ background: stageBackground }}>
+                <SnowconeArt
+                  flavor={selectedFlavor}
+                  secondFlavor={selectedSecondFlavor}
+                  size={156}
+                  className="cone-float"
+                />
                 <div className="cone-label">
-                  <h2>{selectedFlavor.name} Snowcone</h2>
-                  <p className="tagline">{selectedFlavor.tagline}</p>
-                  <p className="big-price">{formatPrice(SNOWCONE_PRICE)} each</p>
+                  <h2>
+                    {selectedSecondFlavor
+                      ? formatItemLabel(selectedFlavor.name, selectedSecondFlavor.name)
+                      : `${selectedFlavor.name} Snowcone`}
+                  </h2>
+                  <p className="tagline">
+                    {selectedSecondFlavor
+                      ? 'Two flavors mixed in one cone!'
+                      : selectedFlavor.tagline}
+                  </p>
+                  <p className="big-price">{formatPrice(currentConePrice)} each</p>
                 </div>
               </div>
 
               <div className="section-block">
-                <h3 className="step-heading">1. Pick a Flavor</h3>
-                <div className="flavor-grid" role="radiogroup" aria-label="Snowcone flavors">
+                <div className="mode-toggle" role="radiogroup" aria-label="Snowcone style">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!isHalfAndHalf}
+                    className={`mode-btn ${!isHalfAndHalf ? 'selected' : ''}`}
+                    onClick={() => handleToggleHalfAndHalf(false)}
+                  >
+                    <span>1 Flavor</span>
+                    <strong>{formatPrice(SNOWCONE_PRICE)}</strong>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={isHalfAndHalf}
+                    className={`mode-btn ${isHalfAndHalf ? 'selected' : ''}`}
+                    onClick={() => handleToggleHalfAndHalf(true)}
+                  >
+                    <span>1/2 &amp; 1/2 (2 Flavors)</span>
+                    <strong>{formatPrice(HALF_AND_HALF_PRICE)}</strong>
+                  </button>
+                </div>
+              </div>
+
+              <div className="section-block">
+                <h3 className="step-heading">
+                  {isHalfAndHalf ? '1. Pick First Half' : '1. Pick a Flavor'}
+                </h3>
+                <div
+                  className="flavor-grid"
+                  role="radiogroup"
+                  aria-label={isHalfAndHalf ? 'First half flavor' : 'Snowcone flavors'}
+                >
                   {FLAVORS.map((flavor) => {
                     const isSelected = flavor.id === selectedFlavor.id;
                     return (
@@ -241,12 +325,10 @@ export function App() {
                         aria-checked={isSelected}
                         className={`flavor-btn ${isSelected ? 'selected' : ''}`}
                         style={{
-                          background: flavor.isMystery
-                            ? 'linear-gradient(135deg, #ec4899, #a855f7, #06b6d4)'
-                            : `linear-gradient(135deg, ${flavor.primaryColor}, ${flavor.secondaryColor})`,
+                          background: `linear-gradient(135deg, ${flavor.primaryColor}, ${flavor.secondaryColor})`,
                           color: flavor.textColor,
                         }}
-                        onClick={() => setSelectedFlavorId(flavor.id)}
+                        onClick={() => handleSelectFirstFlavor(flavor.id)}
                       >
                         <SnowconeArt flavor={flavor} size={52} />
                         <span className="flavor-name">{flavor.name}</span>
@@ -255,6 +337,34 @@ export function App() {
                   })}
                 </div>
               </div>
+
+              {isHalfAndHalf && (
+                <div className="section-block">
+                  <h3 className="step-heading">2. Pick Second Half</h3>
+                  <div className="flavor-grid" role="radiogroup" aria-label="Second half flavor">
+                    {FLAVORS.map((flavor) => {
+                      const isSelected = flavor.id === secondFlavorId;
+                      return (
+                        <button
+                          key={flavor.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          className={`flavor-btn ${isSelected ? 'selected' : ''}`}
+                          style={{
+                            background: `linear-gradient(135deg, ${flavor.primaryColor}, ${flavor.secondaryColor})`,
+                            color: flavor.textColor,
+                          }}
+                          onClick={() => handleSelectSecondFlavor(flavor.id)}
+                        >
+                          <SnowconeArt flavor={flavor} size={52} />
+                          <span className="flavor-name">{flavor.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="section-block buy-row">
                 <div className="qty-picker" aria-label="How many snowcones">
@@ -280,7 +390,7 @@ export function App() {
                 </div>
 
                 <button type="button" className="primary-btn add-btn" onClick={handleAddToCart}>
-                  Add to Cart — {formatPrice(qty * SNOWCONE_PRICE)}
+                  Add to Cart — {formatPrice(qty * currentConePrice)}
                 </button>
               </div>
 
@@ -308,15 +418,20 @@ export function App() {
                   <ul className="cart-list">
                     {cart.map((item) => {
                       const flavor = getFlavorById(item.flavorId);
+                      const secondFlavor = item.secondFlavorId
+                        ? getFlavorById(item.secondFlavorId)
+                        : undefined;
+                      const unitPrice = getItemUnitPrice(item);
+                      const label = formatItemLabel(flavor.name, secondFlavor?.name);
                       return (
-                        <li key={item.flavorId} className="cart-item">
+                        <li key={item.key} className="cart-item">
                           <div className="cart-item-info">
-                            <SnowconeArt flavor={flavor} size={42} />
+                            <SnowconeArt flavor={flavor} secondFlavor={secondFlavor} size={42} />
                             <div>
-                              <div className="cart-item-name">{flavor.name} Snowcone</div>
+                              <div className="cart-item-name">{label}</div>
                               <div className="cart-item-sub">
-                                {formatPrice(SNOWCONE_PRICE)} × {item.quantity} ={' '}
-                                <strong>{formatPrice(item.quantity * SNOWCONE_PRICE)}</strong>
+                                {formatPrice(unitPrice)} × {item.quantity} ={' '}
+                                <strong>{formatPrice(item.quantity * unitPrice)}</strong>
                               </div>
                             </div>
                           </div>
@@ -325,8 +440,8 @@ export function App() {
                             <button
                               type="button"
                               className="mini-btn"
-                              onClick={() => setCart((c) => updateQuantity(c, item.flavorId, -1))}
-                              aria-label={`Remove one ${flavor.name}`}
+                              onClick={() => setCart((c) => updateQuantity(c, item.key, -1))}
+                              aria-label={`Remove one ${label}`}
                             >
                               −
                             </button>
@@ -334,16 +449,16 @@ export function App() {
                             <button
                               type="button"
                               className="mini-btn"
-                              onClick={() => setCart((c) => updateQuantity(c, item.flavorId, 1))}
-                              aria-label={`Add one ${flavor.name}`}
+                              onClick={() => setCart((c) => updateQuantity(c, item.key, 1))}
+                              aria-label={`Add one ${label}`}
                             >
                               +
                             </button>
                             <button
                               type="button"
                               className="remove-btn"
-                              onClick={() => setCart((c) => removeFromCart(c, item.flavorId))}
-                              aria-label={`Remove all ${flavor.name}`}
+                              onClick={() => setCart((c) => removeFromCart(c, item.key))}
+                              aria-label={`Remove all ${label}`}
                             >
                               ✕
                             </button>
@@ -535,6 +650,11 @@ export function App() {
             <div className="done-art">
               <SnowconeArt
                 flavor={getFlavorById(completedOrder.items[0]?.flavorId ?? FLAVORS[0].id)}
+                secondFlavor={
+                  completedOrder.items[0]?.secondFlavorId
+                    ? getFlavorById(completedOrder.items[0].secondFlavorId)
+                    : undefined
+                }
                 size={140}
                 className="cone-bounce"
               />
@@ -553,10 +673,13 @@ export function App() {
             )}
 
             <ul className="receipt-list">
-              {completedOrder.items.map((item) => (
-                <li key={item.flavorId} className="receipt-item">
+              {completedOrder.items.map((item, idx) => (
+                <li
+                  key={`${item.flavorId}-${item.secondFlavorId ?? 'single'}-${idx}`}
+                  className="receipt-item"
+                >
                   <span>
-                    {item.quantity} × {item.flavorName} Snowcone
+                    {item.quantity} × {formatItemLabel(item.flavorName, item.secondFlavorName)}
                   </span>
                   <strong>{formatPrice(item.subtotal)}</strong>
                 </li>
@@ -775,13 +898,26 @@ export function App() {
                         </div>
 
                         <ul className="order-items-list">
-                          {order.items.map((item) => {
+                          {order.items.map((item, idx) => {
                             const flavor = getFlavorById(item.flavorId);
+                            const secondFlavor = item.secondFlavorId
+                              ? getFlavorById(item.secondFlavorId)
+                              : undefined;
                             return (
-                              <li key={item.flavorId} className="order-item-chip">
-                                <SnowconeArt flavor={flavor} size={28} />
+                              <li
+                                key={`${item.flavorId}-${item.secondFlavorId ?? 'single'}-${idx}`}
+                                className="order-item-chip"
+                              >
+                                <SnowconeArt
+                                  flavor={flavor}
+                                  secondFlavor={secondFlavor}
+                                  size={28}
+                                />
                                 <span>
-                                  <strong>{item.quantity} ×</strong> {item.flavorName}
+                                  <strong>{item.quantity} ×</strong>{' '}
+                                  {secondFlavor
+                                    ? `1/2 ${item.flavorName} + 1/2 ${item.secondFlavorName}`
+                                    : item.flavorName}
                                 </span>
                               </li>
                             );

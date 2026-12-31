@@ -1,7 +1,9 @@
-import { SNOWCONE_PRICE, getFlavorById, type Flavor } from './flavors';
+import { HALF_AND_HALF_PRICE, SNOWCONE_PRICE, getFlavorById, type Flavor } from './flavors';
 
 export interface CartItem {
+  key: string;
   flavorId: string;
+  secondFlavorId?: string;
   quantity: number;
 }
 
@@ -16,6 +18,7 @@ export interface CompletedOrder {
   orderNumber: string;
   items: Array<{
     flavor: Flavor;
+    secondFlavor?: Flavor;
     quantity: number;
     subtotal: number;
   }>;
@@ -25,39 +28,71 @@ export interface CompletedOrder {
   cardDisplay: string;
 }
 
-export function addToCart(cart: CartItem[], flavorId: string, quantity = 1): CartItem[] {
-  const safeQty = Math.max(1, Math.floor(quantity));
-  const existing = cart.find((item) => item.flavorId === flavorId);
-  if (existing) {
-    return cart.map((item) =>
-      item.flavorId === flavorId
-        ? { ...item, quantity: item.quantity + safeQty }
-        : item,
-    );
+export function getCartItemKey(flavorId: string, secondFlavorId?: string): string {
+  if (!secondFlavorId || secondFlavorId === flavorId) {
+    return flavorId;
   }
-  return [...cart, { flavorId, quantity: safeQty }];
+  return [flavorId, secondFlavorId].sort().join('+');
 }
 
-export function updateQuantity(cart: CartItem[], flavorId: string, delta: number): CartItem[] {
+export function getItemUnitPrice(
+  item: Pick<CartItem, 'secondFlavorId'>,
+  overrideUnitPrice?: number | null,
+): number {
+  if (overrideUnitPrice !== undefined && overrideUnitPrice !== null) {
+    return Math.round(overrideUnitPrice * 100) / 100;
+  }
+  return item.secondFlavorId ? HALF_AND_HALF_PRICE : SNOWCONE_PRICE;
+}
+
+export function addToCart(
+  cart: CartItem[],
+  flavorId: string,
+  quantity = 1,
+  secondFlavorId?: string,
+): CartItem[] {
+  const safeQty = Math.max(1, Math.floor(quantity));
+  const cleanSecond = secondFlavorId && secondFlavorId !== flavorId ? secondFlavorId : undefined;
+  const key = getCartItemKey(flavorId, cleanSecond);
+  const existing = cart.find((item) => item.key === key);
+  if (existing) {
+    return cart.map((item) =>
+      item.key === key ? { ...item, quantity: item.quantity + safeQty } : item,
+    );
+  }
+  return [
+    ...cart,
+    {
+      key,
+      flavorId,
+      ...(cleanSecond ? { secondFlavorId: cleanSecond } : {}),
+      quantity: safeQty,
+    },
+  ];
+}
+
+export function updateQuantity(cart: CartItem[], itemKey: string, delta: number): CartItem[] {
   return cart
     .map((item) =>
-      item.flavorId === flavorId
-        ? { ...item, quantity: item.quantity + delta }
-        : item,
+      item.key === itemKey ? { ...item, quantity: item.quantity + delta } : item,
     )
     .filter((item) => item.quantity > 0);
 }
 
-export function removeFromCart(cart: CartItem[], flavorId: string): CartItem[] {
-  return cart.filter((item) => item.flavorId !== flavorId);
+export function removeFromCart(cart: CartItem[], itemKey: string): CartItem[] {
+  return cart.filter((item) => item.key !== itemKey);
 }
 
 export function getItemCount(cart: CartItem[]): number {
   return cart.reduce((sum, item) => sum + item.quantity, 0);
 }
 
-export function getCartTotal(cart: CartItem[], unitPrice = SNOWCONE_PRICE): number {
-  return Math.round(getItemCount(cart) * unitPrice * 100) / 100;
+export function getCartTotal(cart: CartItem[], overrideUnitPrice?: number | null): number {
+  const total = cart.reduce(
+    (sum, item) => sum + item.quantity * getItemUnitPrice(item, overrideUnitPrice),
+    0,
+  );
+  return Math.round(total * 100) / 100;
 }
 
 export function formatPrice(dollars: number): string {
@@ -68,6 +103,12 @@ export function formatPrice(dollars: number): string {
   return `$${rounded.toFixed(2)}`;
 }
 
+export function formatItemLabel(flavorName: string, secondFlavorName?: string): string {
+  return secondFlavorName
+    ? `1/2 ${flavorName} + 1/2 ${secondFlavorName}`
+    : `${flavorName} Snowcone`;
+}
+
 export function createFakeOrder(
   cart: CartItem[],
   card: FakeCardDetails,
@@ -75,10 +116,13 @@ export function createFakeOrder(
 ): CompletedOrder {
   const items = cart.map((item) => {
     const flavor = getFlavorById(item.flavorId);
+    const secondFlavor = item.secondFlavorId ? getFlavorById(item.secondFlavorId) : undefined;
+    const unitPrice = getItemUnitPrice(item);
     return {
       flavor,
+      ...(secondFlavor ? { secondFlavor } : {}),
       quantity: item.quantity,
-      subtotal: item.quantity * SNOWCONE_PRICE,
+      subtotal: Math.round(item.quantity * unitPrice * 100) / 100,
     };
   });
 

@@ -1,13 +1,25 @@
+import { useId } from 'react';
 import type { Flavor } from '../flavors';
 
 interface SnowconeArtProps {
   flavor: Flavor;
+  secondFlavor?: Flavor;
   size?: number;
   className?: string;
 }
 
-export function SnowconeArt({ flavor, size = 140, className = '' }: SnowconeArtProps) {
-  const gradId = `snow-grad-${flavor.id}-${size}`;
+export function SnowconeArt({
+  flavor,
+  secondFlavor,
+  size = 140,
+  className = '',
+}: SnowconeArtProps) {
+  const uid = useId().replace(/:/g, '');
+  const leftGradId = `snow-grad-l-${uid}`;
+  const rightGradId = `snow-grad-r-${uid}`;
+  const leftClipId = `snow-clip-l-${uid}`;
+  const rightClipId = `snow-clip-r-${uid}`;
+  const isSplit = Boolean(secondFlavor && secondFlavor.id !== flavor.id);
 
   return (
     <svg
@@ -20,46 +32,75 @@ export function SnowconeArt({ flavor, size = 140, className = '' }: SnowconeArtP
       aria-hidden="true"
     >
       <defs>
-        {flavor.isMystery ? (
-          <linearGradient id={gradId} x1="20" y1="14" x2="100" y2="64" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#ec4899" />
-            <stop offset="35%" stopColor="#a855f7" />
-            <stop offset="70%" stopColor="#06b6d4" />
-            <stop offset="100%" stopColor="#facc15" />
-          </linearGradient>
-        ) : (
-          <linearGradient id={gradId} x1="26" y1="14" x2="94" y2="64" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor={flavor.primaryColor} />
-            <stop offset="100%" stopColor={flavor.secondaryColor} />
-          </linearGradient>
+        <linearGradient id={leftGradId} x1="24" y1="14" x2="88" y2="64" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor={flavor.primaryColor} />
+          <stop offset="100%" stopColor={flavor.secondaryColor} />
+        </linearGradient>
+
+        {isSplit && secondFlavor && (
+          <>
+            <linearGradient
+              id={rightGradId}
+              x1="56"
+              y1="14"
+              x2="100"
+              y2="64"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop offset="0%" stopColor={secondFlavor.primaryColor} />
+              <stop offset="100%" stopColor={secondFlavor.secondaryColor} />
+            </linearGradient>
+            <clipPath id={leftClipId}>
+              <rect x="0" y="0" width="60" height="70" />
+            </clipPath>
+            <clipPath id={rightClipId}>
+              <rect x="60" y="0" width="60" height="70" />
+            </clipPath>
+          </>
         )}
       </defs>
 
-      {/* Fluffy ice dome */}
-      <circle cx="60" cy="46" r="30" fill={`url(#${gradId})`} />
-      <circle cx="38" cy="49" r="14" fill={flavor.primaryColor} />
-      <circle cx="82" cy="49" r="14" fill={flavor.secondaryColor} />
-      <circle cx="60" cy="28" r="16" fill={`url(#${gradId})`} />
+      {isSplit && secondFlavor ? (
+        <>
+          {/* Left half ice dome */}
+          <g clipPath={`url(#${leftClipId})`}>
+            <circle cx="60" cy="46" r="30" fill={`url(#${leftGradId})`} />
+            <circle cx="38" cy="49" r="14" fill={flavor.primaryColor} />
+            <circle cx="60" cy="28" r="16" fill={`url(#${leftGradId})`} />
+          </g>
+
+          {/* Right half ice dome */}
+          <g clipPath={`url(#${rightClipId})`}>
+            <circle cx="60" cy="46" r="30" fill={`url(#${rightGradId})`} />
+            <circle cx="82" cy="49" r="14" fill={secondFlavor.secondaryColor} />
+            <circle cx="60" cy="28" r="16" fill={`url(#${rightGradId})`} />
+          </g>
+
+          {/* Subtle center divider highlight */}
+          <line
+            x1="60"
+            y1="13"
+            x2="60"
+            y2="56"
+            stroke="#ffffff"
+            strokeWidth="2"
+            opacity="0.55"
+          />
+        </>
+      ) : (
+        <>
+          {/* Fluffy single-flavor ice dome */}
+          <circle cx="60" cy="46" r="30" fill={`url(#${leftGradId})`} />
+          <circle cx="38" cy="49" r="14" fill={flavor.primaryColor} />
+          <circle cx="82" cy="49" r="14" fill={flavor.secondaryColor} />
+          <circle cx="60" cy="28" r="16" fill={`url(#${leftGradId})`} />
+        </>
+      )}
 
       {/* Sparkle / ice highlights */}
       <circle cx="47" cy="33" r="5" fill="#ffffff" opacity="0.38" />
       <circle cx="39" cy="42" r="2.5" fill="#ffffff" opacity="0.45" />
       <circle cx="72" cy="37" r="3" fill="#ffffff" opacity="0.3" />
-
-      {/* Mystery question mark */}
-      {flavor.isMystery && (
-        <text
-          x="60"
-          y="53"
-          textAnchor="middle"
-          fill="#ffffff"
-          fontSize="30"
-          fontWeight="900"
-          fontFamily="ui-rounded, 'Segoe UI Rounded', system-ui, sans-serif"
-        >
-          ?
-        </text>
-      )}
 
       {/* White paper cone */}
       <polygon

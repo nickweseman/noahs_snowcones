@@ -29,8 +29,8 @@ describe('cart operations', () => {
     cart = addToCart(cart, 'grape', 1);
 
     expect(cart).toEqual([
-      { flavorId: 'grape', quantity: 2 },
-      { flavorId: 'tigers-blood', quantity: 2 },
+      { key: 'grape', flavorId: 'grape', quantity: 2 },
+      { key: 'tigers-blood', flavorId: 'tigers-blood', quantity: 2 },
     ]);
     expect(getItemCount(cart)).toBe(4);
     expect(getCartTotal(cart)).toBe(8);
@@ -40,7 +40,7 @@ describe('cart operations', () => {
   it('updates quantities and removes items when quantity hits 0', () => {
     let cart = addToCart([], 'lemon-lime', 2);
     cart = updateQuantity(cart, 'lemon-lime', -1);
-    expect(cart).toEqual([{ flavorId: 'lemon-lime', quantity: 1 }]);
+    expect(cart).toEqual([{ key: 'lemon-lime', flavorId: 'lemon-lime', quantity: 1 }]);
 
     cart = updateQuantity(cart, 'lemon-lime', -1);
     expect(cart).toEqual([]);
@@ -51,7 +51,7 @@ describe('cart operations', () => {
     cart = addToCart(cart, 'cotton-candy', 3);
     cart = removeFromCart(cart, 'grape');
 
-    expect(cart).toEqual([{ flavorId: 'cotton-candy', quantity: 3 }]);
+    expect(cart).toEqual([{ key: 'cotton-candy', flavorId: 'cotton-candy', quantity: 3 }]);
     expect(getCartTotal(cart)).toBe(6);
   });
 });

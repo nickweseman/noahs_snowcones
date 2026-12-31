@@ -1,5 +1,5 @@
-import { FLAVORS, SNOWCONE_PRICE, getFlavorById } from './flavors';
-import type { CartItem, FakeCardDetails } from './cart';
+import { FLAVORS, getFlavorById } from './flavors';
+import { getItemUnitPrice, type CartItem, type FakeCardDetails } from './cart';
 import { roundMoney, type Coupon } from './coupons';
 
 export type OrderStatus = 'pending' | 'done';
@@ -7,6 +7,8 @@ export type OrderStatus = 'pending' | 'done';
 export interface OrderLineItem {
   flavorId: string;
   flavorName: string;
+  secondFlavorId?: string;
+  secondFlavorName?: string;
   quantity: number;
   subtotal: number;
 }
@@ -46,19 +48,24 @@ export function buildOrder(
 ): StoredOrder {
   const num = options?.randomNumber ?? Math.floor(1000 + Math.random() * 9000);
   const now = options?.now ?? new Date();
-  const unitPrice = options?.coupon ? roundMoney(options.coupon.pricePerSnowcone) : SNOWCONE_PRICE;
+  const couponPrice = options?.coupon ? roundMoney(options.coupon.pricePerSnowcone) : null;
   const items: OrderLineItem[] = cart.map((item) => {
     const flavor = getFlavorById(item.flavorId);
+    const secondFlavor = item.secondFlavorId ? getFlavorById(item.secondFlavorId) : undefined;
+    const itemUnitPrice = getItemUnitPrice(item, couponPrice);
     return {
       flavorId: flavor.id,
       flavorName: flavor.name,
+      ...(secondFlavor
+        ? { secondFlavorId: secondFlavor.id, secondFlavorName: secondFlavor.name }
+        : {}),
       quantity: item.quantity,
-      subtotal: roundMoney(item.quantity * unitPrice),
+      subtotal: roundMoney(item.quantity * itemUnitPrice),
     };
   });
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
-  const totalDollars = roundMoney(totalItems * unitPrice);
+  const totalDollars = roundMoney(items.reduce((sum, item) => sum + item.subtotal, 0));
   const trimmedCustomer = customerName.trim();
   const trimmedCardName = card.cardName.trim();
   const trimmedNumber = card.cardNumber.trim();
@@ -72,7 +79,7 @@ export function buildOrder(
     items,
     totalItems,
     totalDollars,
-    unitPrice,
+    ...(couponPrice !== null ? { unitPrice: couponPrice } : {}),
     ...(options?.coupon ? { couponCode: options.coupon.code } : {}),
     cardDisplay: trimmedNumber || 'Play Card',
   };
@@ -148,9 +155,29 @@ export function getPrepSummary(orders: StoredOrder[]): PrepSummary {
     }
 
     for (const item of order.items) {
-      totalByFlavor[item.flavorId] = (totalByFlavor[item.flavorId] ?? 0) + item.quantity;
-      if (order.status !== 'done') {
-        pendingByFlavor[item.flavorId] = (pendingByFlavor[item.flavorId] ?? 0) + item.quantity;
+      if (item.secondFlavorId && item.secondFlavorId !== item.flavorId) {
+        const halfQty = roundMoney(item.quantity * 0.5);
+        totalByFlavor[item.flavorId] = roundMoney((totalByFlavor[item.flavorId] ?? 0) + halfQty);
+        totalByFlavor[item.secondFlavorId] = roundMoney(
+          (totalByFlavor[item.secondFlavorId] ?? 0) + halfQty,
+        );
+        if (order.status !== 'done') {
+          pendingByFlavor[item.flavorId] = roundMoney(
+            (pendingByFlavor[item.flavorId] ?? 0) + halfQty,
+          );
+          pendingByFlavor[item.secondFlavorId] = roundMoney(
+            (pendingByFlavor[item.secondFlavorId] ?? 0) + halfQty,
+          );
+        }
+      } else {
+        totalByFlavor[item.flavorId] = roundMoney(
+          (totalByFlavor[item.flavorId] ?? 0) + item.quantity,
+        );
+        if (order.status !== 'done') {
+          pendingByFlavor[item.flavorId] = roundMoney(
+            (pendingByFlavor[item.flavorId] ?? 0) + item.quantity,
+          );
+        }
       }
     }
   }

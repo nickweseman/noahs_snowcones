@@ -1,4 +1,5 @@
 export const SNOWCONE_PRICE = 2;
+export const HALF_AND_HALF_PRICE = 2.5;
 
 export interface Flavor {
   id: string;
