@@ -20,10 +20,18 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   `tests/coupons.test.ts` 3, `tests/halfAndHalf.test.ts` 5, `tests/api.test.ts` 4).
   `npm run typecheck` (covering `src`, `functions`, `tests`) and `npm run build` pass.
 - **Browser-verified** in the agent's built-in Chromium (`npx vite preview --host 127.0.0.1 --port
-  4173`, zero console errors): shop, half & half (mode toggle, split-color art, `$2.50` pricing,
-  `1/2 Grape + 1/2 Cotton Candy` labels, 0.5/0.5 prep counts), Customer Name + fake checkout,
-  Admin Portal (prep counts, Mark Made), Cotton Candy, coupon `FREE` → `$0`, and iPhone-sized
-  viewport (`390×844`) layout across all screens.
+  4173`, zero console errors, through commit `ff64c43`): shop, half & half (mode toggle,
+  split-color art, `$2.50` pricing, `1/2 Grape + 1/2 Cotton Candy` labels, 0.5/0.5 prep counts),
+  Customer Name + checkout, Admin Portal (prep counts, Mark Made), Cotton Candy, coupon `FREE` →
+  `$0`, and iPhone-sized viewport (`390×844`) layout across all screens.
+- **Live-verified** on `https://snowcones.nickweseman.com` (`07374bc`): `/` returns HTTP 200
+  (`Cache-Control: no-cache`, no Cloudflare Access, no Web Analytics beacon), `/api/health` returns
+  `{"ok":true,"db":"ok"}`, and full `POST → GET → PATCH → DELETE` round-trips for `/api/orders`
+  (including half & half) and `/api/coupons` succeed against D1 (`noahs-snowcones-db`, UUID
+  `edde56b2-d223-487c-82b1-cc96b7a2ebb6`) and were cleaned up.
+- **Not visually re-checked in browser since `ff64c43`:** holiday falling snowcones overlay
+  (`0e00b39`) and Admin Portal sync banner / Refresh button (`07374bc`) are verified by unit tests,
+  typecheck, build, and live API smoke tests only.
 - **Never tested** in Nick's Edge or on an iPhone (Safari).
 - **Deploy path:** Push to `master` = auto-deploy on Cloudflare Pages (`noahs-snowcones`,
   `npm run build` → `dist`) to `https://snowcones.nickweseman.com`. Rollback via Cloudflare Pages
@@ -102,7 +110,10 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
 
 ## Decided: do not raise again
 
-- None yet.
+- **No MCP server** — declined 2026-12-30 — simple public storefront, not needed.
+- **No Cloudflare Access** — declined 2026-12-30 — intentionally public like `boxes.nickweseman.com`.
+- **iPhone target (not iPad)** — decided 2026-12-30 — overrides the global iPad default.
+- **Never display the word "fake" in the UI** — decided 2026-12-30 — it's already obvious it's for fun.
 
 ## History
 
@@ -121,7 +132,9 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   watch list + labels.
 - 2026-12-30 `0e00b39`: Holiday winter theme (snowy sky gradient, candy-cane header ribbon,
   festive red price pill) and falling baby snowcones (`FallingSnowcones.tsx`).
-- 2026-12-30 (this commit): Phase 2 — Shared multi-device orders & coupons via Cloudflare Pages
+- 2026-12-30 `07374bc`: Phase 2 — Shared multi-device orders & coupons via Cloudflare Pages
   Functions + D1 (`noahs-snowcones-db`), Admin Portal live auto-refresh (5s) + Refresh button +
   sync status banner, `/api/health` endpoint, 4 API unit tests, and removed all visible "fake"
   wording from the UI.
+- 2026-12-30 (this commit): Finalized session handoff in `AGENTS.md` with live smoke-test results
+  and decided-items list.
