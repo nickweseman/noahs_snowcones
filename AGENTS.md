@@ -19,17 +19,19 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   coupons, custom domain `https://snowcones.nickweseman.com` attached (public, no Cloudflare
   Access), and added to the maker-checker watch list (`C:\Users\nickw\makerchecker\config.json`)
   with all 5 labels (`needs-maker`, `needs-checker`, `needs-nick`, `approved`, `fast-lane`).
-- **Tests:** `npm test` **23/23** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
+- **Tests:** `npm test` **24/24** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
   `tests/coupons.test.ts` 3, `tests/halfAndHalf.test.ts` 5, `tests/api.test.ts` 4,
-  `tests/features.test.ts` 3). `npm run typecheck` (covering `src`, `functions`, `tests`) and
+  `tests/features.test.ts` 4). `npm run typecheck` (covering `src`, `functions`, `tests`) and
   `npm run build` pass.
 - **Browser-verified** in the agent's built-in Chromium (`npx vite preview --host 127.0.0.1 --port
-  4173`, `390×844` iPhone viewport, zero JS console errors, at `f2713d0`): homepage + Share QR code
-  card, light/dark mode toggle (QR frame stays white with black modules in dark mode), cart +
-  checkout (`Quick & Easy Checkout`, `Use Saved Card`, zero "Play"/"Pretend"/"Fake" text), and
-  Admin Portal code gate (`99` rejected, `22` unlocks, `Total Sales`, `Shop QR Code` + `Print QR
-  Sign` button). The subsequent flavor copy/color + Bring Your Own update (`81735c6`) was verified
-  by unit tests, typecheck, and build (not re-checked in Chromium).
+  4173`, zero JS console errors): redesigned Shop screen + Share QR code card, light/dark mode
+  toggle (QR frame stays white with black modules in dark mode), Half & Half + Checkout (`Quick &
+  Easy Checkout`, `Use Saved Card`, zero "Play"/"Pretend"/"Fake" text), Admin Portal instant PIN
+  gate (`99` rejected, `22` auto-unlocks immediately with no Unlock button click), and Admin Portal
+  dashboard (`To Make` / `Total Ordered` / `Total Sales`, order filter tabs, `Coupon Codes`, and
+  `Shop QR Code` + `Print QR Sign` at the bottom of the page). Note: the webview pane rendered at
+  ~847px CSS width despite `390×844` viewport sizing, so narrow mobile breakpoints still need
+  real-device verification on iPhone.
 - **Live-verified** on `https://snowcones.nickweseman.com` (`07374bc`): `/` returns HTTP 200
   (`Cache-Control: no-cache`, no Cloudflare Access, no Web Analytics beacon), `/api/health` returns
   `{"ok":true,"db":"ok"}`, and full `POST → GET → PATCH → DELETE` round-trips for `/api/orders`
@@ -76,9 +78,12 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   carry `secondFlavorId/secondFlavorName` for half & half; `couponCode` if used). `localStorage`
   key `noahs_snowcones_orders_v1`. `getPrepSummary` splits half & half 0.5/0.5 per flavor;
   `toggleOrderStatus`, `deleteOrder`, `formatOrderTime`.
-- `src/adminAuth.ts`: Admin Portal access code (`ADMIN_ACCESS_CODE = '22'`, `isValidAdminCode`).
+- `src/adminAuth.ts`: Admin Portal access code (`ADMIN_ACCESS_CODE = '22'`, `ADMIN_CODE_LENGTH`,
+  `isValidAdminCode`, `sanitizeAdminCodeInput`).
 - `src/theme.ts`: Light/dark theme persistence (`noahs_snowcones_theme_v1`) with system preference
   fallback.
+- `src/components/Icons.tsx`: Crisp inline SVG UI icons (sun/moon, bag, lock, check, refresh,
+  printer, trash, arrows, credit card, backspace, close).
 - `src/components/ShopQrCode.tsx`: Offline vector SVG QR code generator (via `qrcode` matrix) for
   `https://snowcones.nickweseman.com`, always rendered black-on-white with a 4-module quiet zone.
 - `src/components/SnowconeArt.tsx`: SVG snowcone; optional `secondFlavor` draws a left/right split
@@ -99,8 +104,10 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
     code card.
   - Checkout: coupon box, Customer Name, zero-validation card form (`Use Saved Card`).
   - Done: celebration receipt.
-  - Admin: code `22` lock gate, stats (`Total Sales`), per-flavor prep, printable `Shop QR Code`
-    card (`Print QR Sign` + `@media print` poster), coupon manager, orders list.
+  - Admin: instant 2-digit PIN lock gate (auto-unlocks on `22` via keyboard or tactile keypad),
+    stats (`To Make`, `Total Ordered`, `Total Sales`), per-flavor prep, orders list with filter
+    tabs (`All`, `To Make`, `Made`), coupon manager, and printable `Shop QR Code` card (`Print QR
+    Sign` + `@media print` poster) at the bottom of the page.
   - Footer: non-printing `Build <sha>`.
 - `src/index.css`: Kid-friendly responsive styles with light/dark CSS variables and `@media print`
   QR stand poster stylesheet (hides chrome/build footer and forces black-on-white).
@@ -172,4 +179,8 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
 - 2026-12-30 `81735c6`: Updated Tiger's Blood tagline (watermelon & strawberry with a hint of
   coconut), changed Cotton Candy to all-pink (no blue), and added Bring Your Own flavor option
   (Coke, Diet Coke, etc.).
-- 2026-12-30 (this commit): Finalized session handoff documentation in `AGENTS.md`.
+- 2026-12-30 `afbb530`: Finalized session handoff documentation in `AGENTS.md`.
+- 2026-12-30 (this commit): Instant 2-digit Admin PIN auto-unlock (keyboard + tactile keypad, no
+  Unlock button), moved `Shop QR Code` card to the bottom of the Admin Portal, added order filter
+  tabs, and completed a full visual polish pass (refined light/dark surfaces, studio hero stage,
+  segmented controls, inline SVG icons, horizontal wide card for Bring Your Own).

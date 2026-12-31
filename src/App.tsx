@@ -1,5 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
-import { isValidAdminCode } from './adminAuth';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ADMIN_CODE_LENGTH,
+  isValidAdminCode,
+  sanitizeAdminCodeInput,
+} from './adminAuth';
 import {
   clearRemoteOrders,
   createRemoteOrder,
@@ -23,6 +27,21 @@ import {
   type FakeCardDetails,
 } from './cart';
 import { FallingSnowcones } from './components/FallingSnowcones';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  BackspaceIcon,
+  BagIcon,
+  CheckIcon,
+  CloseIcon,
+  CreditCardIcon,
+  LockIcon,
+  MoonIcon,
+  PrinterIcon,
+  RefreshIcon,
+  SunIcon,
+  TrashIcon,
+} from './components/Icons';
 import { SHOP_DISPLAY_URL, ShopQrCode } from './components/ShopQrCode';
 import { SnowconeArt } from './components/SnowconeArt';
 import {
@@ -47,6 +66,7 @@ import {
 import { loadTheme, saveTheme, type ThemeMode } from './theme';
 
 type Screen = 'shop' | 'checkout' | 'done' | 'admin';
+type OrderFilter = 'all' | 'pending' | 'done';
 
 const EMPTY_CARD: FakeCardDetails = {
   cardName: '',
@@ -54,6 +74,8 @@ const EMPTY_CARD: FakeCardDetails = {
   expiry: '',
   cvv: '',
 };
+
+const KEYPAD_DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 
 function formatCouponPriceLabel(pricePerSnowcone: number): string {
   return pricePerSnowcone === 0
@@ -67,6 +89,8 @@ export function App() {
   const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(false);
   const [adminCodeInput, setAdminCodeInput] = useState<string>('');
   const [adminCodeError, setAdminCodeError] = useState<string | null>(null);
+  const [adminCodeShake, setAdminCodeShake] = useState<boolean>(false);
+  const [orderFilter, setOrderFilter] = useState<OrderFilter>('all');
   const [isHalfAndHalf, setIsHalfAndHalf] = useState<boolean>(false);
   const [selectedFlavorId, setSelectedFlavorId] = useState<string>(FLAVORS[0].id);
   const [secondFlavorId, setSecondFlavorId] = useState<string>(FLAVORS[1].id);
@@ -88,6 +112,26 @@ export function App() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [submittingOrder, setSubmittingOrder] = useState<boolean>(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+  const adminResetTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const adminInputRef = useRef<HTMLInputElement | null>(null);
+
+  const clearAdminResetTimer = useCallback(() => {
+    if (adminResetTimerRef.current !== null) {
+      window.clearTimeout(adminResetTimerRef.current);
+      adminResetTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearAdminResetTimer();
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, [clearAdminResetTimer]);
 
   const syncFromServer = useCallback(async (showSpinner = false) => {
     if (showSpinner) setIsRefreshing(true);
@@ -111,7 +155,7 @@ export function App() {
     saveTheme(theme);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', theme === 'dark' ? '#0f172a' : '#dbeafe');
+      meta.setAttribute('content', theme === 'dark' ? '#0b1120' : '#eff6ff');
     }
   }, [theme]);
 
@@ -188,7 +232,10 @@ export function App() {
       : `${qty} ${selectedFlavor.name}`;
     setJustAdded(label);
     setQty(1);
-    window.setTimeout(() => setJustAdded(null), 1600);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => setJustAdded(null), 1800);
   }
 
   function handleApplyCoupon() {
@@ -253,22 +300,59 @@ export function App() {
   }
 
   function handleExitAdmin() {
+    clearAdminResetTimer();
     setConfirmClearAll(false);
     setIsAdminUnlocked(false);
     setAdminCodeInput('');
     setAdminCodeError(null);
+    setAdminCodeShake(false);
+    setOrderFilter('all');
     setScreen('shop');
   }
 
-  function handleAdminUnlock(event: React.FormEvent) {
-    event.preventDefault();
-    if (isValidAdminCode(adminCodeInput)) {
+  function updateAdminCode(rawValue: string) {
+    clearAdminResetTimer();
+    const cleaned = sanitizeAdminCodeInput(rawValue);
+    setAdminCodeInput(cleaned);
+    setAdminCodeShake(false);
+
+    if (isValidAdminCode(cleaned)) {
       setIsAdminUnlocked(true);
       setAdminCodeInput('');
       setAdminCodeError(null);
-    } else {
-      setAdminCodeError('Wrong code — try again!');
+      return;
     }
+
+    if (cleaned.length >= ADMIN_CODE_LENGTH) {
+      setAdminCodeError('Wrong code — try again!');
+      setAdminCodeShake(true);
+      adminResetTimerRef.current = window.setTimeout(() => {
+        setAdminCodeInput('');
+        setAdminCodeShake(false);
+        adminResetTimerRef.current = null;
+      }, 450);
+    } else if (adminCodeError) {
+      setAdminCodeError(null);
+    }
+  }
+
+  function handleKeypadDigit(digit: string) {
+    const base = adminCodeInput.length >= ADMIN_CODE_LENGTH ? '' : adminCodeInput;
+    updateAdminCode(base + digit);
+  }
+
+  function handleKeypadBackspace() {
+    clearAdminResetTimer();
+    setAdminCodeShake(false);
+    setAdminCodeError(null);
+    setAdminCodeInput((prev) => prev.slice(0, -1));
+  }
+
+  function handleKeypadClear() {
+    clearAdminResetTimer();
+    setAdminCodeShake(false);
+    setAdminCodeError(null);
+    setAdminCodeInput('');
   }
 
   async function handleCheckoutSubmit(event: React.FormEvent) {
@@ -349,9 +433,15 @@ export function App() {
     return b.createdAt.localeCompare(a.createdAt);
   });
 
+  const filteredOrders = sortedOrders.filter((order) => {
+    if (orderFilter === 'pending') return order.status === 'pending';
+    if (orderFilter === 'done') return order.status === 'done';
+    return true;
+  });
+
   const stageBackground = selectedSecondFlavor
-    ? `linear-gradient(90deg, ${selectedFlavor.accentColor} 0%, ${selectedFlavor.accentColor} 50%, ${selectedSecondFlavor.accentColor} 50%, ${selectedSecondFlavor.accentColor} 100%)`
-    : selectedFlavor.accentColor;
+    ? `linear-gradient(120deg, ${selectedFlavor.accentColor} 0%, ${selectedFlavor.accentColor} 49%, ${selectedSecondFlavor.accentColor} 51%, ${selectedSecondFlavor.accentColor} 100%)`
+    : `radial-gradient(circle at 30% 20%, #ffffff 0%, ${selectedFlavor.accentColor} 72%)`;
 
   const showPrintPoster = screen === 'admin' && isAdminUnlocked;
 
@@ -359,6 +449,7 @@ export function App() {
     <div className={`page ${showPrintPoster ? 'has-print-poster' : ''}`}>
       <FallingSnowcones />
       <header className="header">
+        <div className="header-accent-bar" aria-hidden="true" />
         <div className="header-inner">
           <button
             type="button"
@@ -366,12 +457,14 @@ export function App() {
             onClick={handleExitAdmin}
             aria-label="Noah's Snowcones Home"
           >
-            <SnowconeArt flavor={selectedFlavor} secondFlavor={selectedSecondFlavor} size={46} />
+            <span className="brand-icon-wrap">
+              <SnowconeArt flavor={selectedFlavor} secondFlavor={selectedSecondFlavor} size={38} />
+            </span>
             <div className="brand-text">
               <h1>Noah&apos;s Snowcones</h1>
               <span className="price-pill">
                 {formatPrice(SNOWCONE_PRICE)} Single · {formatPrice(HALF_AND_HALF_PRICE)} Half &amp;
-                Half!
+                Half
               </span>
             </div>
           </button>
@@ -383,7 +476,10 @@ export function App() {
                 className="cart-pill-btn"
                 onClick={() => setScreen('checkout')}
               >
-                Cart: {itemCount} ({formatPrice(regularTotal)})
+                <BagIcon size={16} />
+                <span>
+                  {itemCount} · {formatPrice(regularTotal)}
+                </span>
               </button>
             )}
 
@@ -394,7 +490,7 @@ export function App() {
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
             >
-              {theme === 'dark' ? '☀️' : '🌙'}
+              {theme === 'dark' ? <SunIcon size={18} /> : <MoonIcon size={18} />}
             </button>
 
             <button
@@ -404,16 +500,31 @@ export function App() {
                 if (screen === 'admin') {
                   handleExitAdmin();
                 } else {
+                  clearAdminResetTimer();
                   setConfirmClearAll(false);
                   setAdminCodeInput('');
                   setAdminCodeError(null);
+                  setAdminCodeShake(false);
                   setScreen('admin');
                 }
               }}
             >
-              {screen === 'admin' ? '← Shop' : 'Admin Portal'}
+              {screen === 'admin' ? (
+                <>
+                  <ArrowLeftIcon size={15} />
+                  <span>Shop</span>
+                </>
+              ) : (
+                <>
+                  <LockIcon size={14} />
+                  <span>Admin</span>
+                </>
+              )}
               {screen !== 'admin' && prepSummary.pendingOrders > 0 && (
-                <span className="admin-badge" aria-label={`${prepSummary.pendingOrders} pending orders`}>
+                <span
+                  className="admin-badge"
+                  aria-label={`${prepSummary.pendingOrders} pending orders`}
+                >
                   {prepSummary.pendingOrders}
                 </span>
               )}
@@ -427,13 +538,18 @@ export function App() {
           <>
             <section className="card product-card" aria-label="Build your snowcone">
               <div className="cone-stage" style={{ background: stageBackground }}>
-                <SnowconeArt
-                  flavor={selectedFlavor}
-                  secondFlavor={selectedSecondFlavor}
-                  size={156}
-                  className="cone-float"
-                />
+                <div className="cone-art-ring">
+                  <SnowconeArt
+                    flavor={selectedFlavor}
+                    secondFlavor={selectedSecondFlavor}
+                    size={152}
+                    className="cone-float"
+                  />
+                </div>
                 <div className="cone-label">
+                  {selectedSecondFlavor && (
+                    <span className="stage-mode-badge">Half &amp; Half Mix</span>
+                  )}
                   <h2>
                     {selectedSecondFlavor
                       ? formatItemLabel(selectedFlavor.name, selectedSecondFlavor.name)
@@ -457,8 +573,8 @@ export function App() {
                     className={`mode-btn ${!isHalfAndHalf ? 'selected' : ''}`}
                     onClick={() => handleToggleHalfAndHalf(false)}
                   >
-                    <span>1 Flavor</span>
-                    <strong>{formatPrice(SNOWCONE_PRICE)}</strong>
+                    <span className="mode-btn-title">1 Flavor</span>
+                    <strong className="mode-btn-price">{formatPrice(SNOWCONE_PRICE)}</strong>
                   </button>
                   <button
                     type="button"
@@ -467,38 +583,52 @@ export function App() {
                     className={`mode-btn ${isHalfAndHalf ? 'selected' : ''}`}
                     onClick={() => handleToggleHalfAndHalf(true)}
                   >
-                    <span>1/2 &amp; 1/2 (2 Flavors)</span>
-                    <strong>{formatPrice(HALF_AND_HALF_PRICE)}</strong>
+                    <span className="mode-btn-title">1/2 &amp; 1/2 (2 Flavors)</span>
+                    <strong className="mode-btn-price">{formatPrice(HALF_AND_HALF_PRICE)}</strong>
                   </button>
                 </div>
               </div>
 
               <div className="section-block">
-                <h3 className="step-heading">
-                  {isHalfAndHalf ? '1. Pick First Half' : '1. Pick a Flavor'}
-                </h3>
+                <div className="step-header">
+                  <span className="step-pill">Step 1</span>
+                  <h3 className="step-heading">
+                    {isHalfAndHalf ? 'Pick First Half' : 'Pick a Flavor'}
+                  </h3>
+                </div>
                 <div
                   className="flavor-grid"
                   role="radiogroup"
                   aria-label={isHalfAndHalf ? 'First half flavor' : 'Snowcone flavors'}
                 >
-                  {FLAVORS.map((flavor) => {
+                  {FLAVORS.map((flavor, idx) => {
                     const isSelected = flavor.id === selectedFlavor.id;
+                    const isWide = idx === FLAVORS.length - 1 && FLAVORS.length % 2 === 1;
                     return (
                       <button
                         key={flavor.id}
                         type="button"
                         role="radio"
                         aria-checked={isSelected}
-                        className={`flavor-btn ${isSelected ? 'selected' : ''}`}
+                        className={`flavor-btn ${isSelected ? 'selected' : ''} ${
+                          isWide ? 'flavor-btn-wide' : ''
+                        }`}
                         style={{
                           background: `linear-gradient(135deg, ${flavor.primaryColor}, ${flavor.secondaryColor})`,
                           color: flavor.textColor,
                         }}
                         onClick={() => handleSelectFirstFlavor(flavor.id)}
                       >
-                        <SnowconeArt flavor={flavor} size={52} />
-                        <span className="flavor-name">{flavor.name}</span>
+                        {isSelected && (
+                          <span className="flavor-check" aria-hidden="true">
+                            <CheckIcon size={14} />
+                          </span>
+                        )}
+                        <SnowconeArt flavor={flavor} size={50} className="flavor-btn-art" />
+                        <span className="flavor-btn-text">
+                          <span className="flavor-name">{flavor.name}</span>
+                          {isWide && <span className="flavor-sub">{flavor.tagline}</span>}
+                        </span>
                       </button>
                     );
                   })}
@@ -507,25 +637,39 @@ export function App() {
 
               {isHalfAndHalf && (
                 <div className="section-block">
-                  <h3 className="step-heading">2. Pick Second Half</h3>
+                  <div className="step-header">
+                    <span className="step-pill">Step 2</span>
+                    <h3 className="step-heading">Pick Second Half</h3>
+                  </div>
                   <div className="flavor-grid" role="radiogroup" aria-label="Second half flavor">
-                    {FLAVORS.map((flavor) => {
+                    {FLAVORS.map((flavor, idx) => {
                       const isSelected = flavor.id === secondFlavorId;
+                      const isWide = idx === FLAVORS.length - 1 && FLAVORS.length % 2 === 1;
                       return (
                         <button
                           key={flavor.id}
                           type="button"
                           role="radio"
                           aria-checked={isSelected}
-                          className={`flavor-btn ${isSelected ? 'selected' : ''}`}
+                          className={`flavor-btn ${isSelected ? 'selected' : ''} ${
+                            isWide ? 'flavor-btn-wide' : ''
+                          }`}
                           style={{
                             background: `linear-gradient(135deg, ${flavor.primaryColor}, ${flavor.secondaryColor})`,
                             color: flavor.textColor,
                           }}
                           onClick={() => handleSelectSecondFlavor(flavor.id)}
                         >
-                          <SnowconeArt flavor={flavor} size={52} />
-                          <span className="flavor-name">{flavor.name}</span>
+                          {isSelected && (
+                            <span className="flavor-check" aria-hidden="true">
+                              <CheckIcon size={14} />
+                            </span>
+                          )}
+                          <SnowconeArt flavor={flavor} size={50} className="flavor-btn-art" />
+                          <span className="flavor-btn-text">
+                            <span className="flavor-name">{flavor.name}</span>
+                            {isWide && <span className="flavor-sub">{flavor.tagline}</span>}
+                          </span>
                         </button>
                       );
                     })}
@@ -557,13 +701,15 @@ export function App() {
                 </div>
 
                 <button type="button" className="primary-btn add-btn" onClick={handleAddToCart}>
-                  Add to Cart — {formatPrice(qty * currentConePrice)}
+                  <BagIcon size={19} />
+                  <span>Add to Cart — {formatPrice(qty * currentConePrice)}</span>
                 </button>
               </div>
 
               {justAdded && (
                 <div className="added-toast" role="status">
-                  Added {justAdded} to your cart!
+                  <CheckIcon size={17} />
+                  <span>Added {justAdded} to your cart!</span>
                 </div>
               )}
             </section>
@@ -571,7 +717,7 @@ export function App() {
             <section className="card cart-card" aria-label="Your cart">
               <div className="cart-header">
                 <h3>Your Cart</h3>
-                <span className="cart-count">
+                <span className="cart-count-pill">
                   {itemCount === 0
                     ? 'Empty'
                     : `${itemCount} ${itemCount === 1 ? 'snowcone' : 'snowcones'}`}
@@ -627,7 +773,7 @@ export function App() {
                               onClick={() => setCart((c) => removeFromCart(c, item.key))}
                               aria-label={`Remove all ${label}`}
                             >
-                              ✕
+                              <CloseIcon size={15} />
                             </button>
                           </div>
                         </li>
@@ -637,7 +783,7 @@ export function App() {
 
                   <div className="cart-footer">
                     <div className="cart-total">
-                      <span>Total:</span>
+                      <span className="cart-total-label">Total</span>
                       <strong>{formatPrice(regularTotal)}</strong>
                     </div>
                     <button
@@ -645,7 +791,8 @@ export function App() {
                       className="primary-btn checkout-btn"
                       onClick={() => setScreen('checkout')}
                     >
-                      Check Out →
+                      <span>Check Out</span>
+                      <ArrowRightIcon size={18} />
                     </button>
                   </div>
                 </>
@@ -654,8 +801,9 @@ export function App() {
 
             <section className="card qr-card" aria-label="Share this shop">
               <div className="qr-card-content">
-                <ShopQrCode size={172} />
+                <ShopQrCode size={168} />
                 <div className="qr-card-text">
+                  <span className="eyebrow-label">Scan &amp; Order</span>
                   <h3>Share Noah&apos;s Snowcones</h3>
                   <p className="qr-subtitle">
                     Scan this code with any phone camera to open the shop!
@@ -672,16 +820,17 @@ export function App() {
             <div className="checkout-banner">Quick &amp; Easy Checkout</div>
 
             <div className="checkout-summary">
-              <span>
-                {itemCount} {itemCount === 1 ? 'Snowcone' : 'Snowcones'}
-              </span>
+              <div className="checkout-summary-left">
+                <BagIcon size={18} />
+                <span>
+                  {itemCount} {itemCount === 1 ? 'Snowcone' : 'Snowcones'}
+                </span>
+              </div>
               <span className="summary-price-wrap">
                 {activeCoupon && total !== regularTotal && (
                   <span className="strike-price">{formatPrice(regularTotal)}</span>
                 )}
-                <strong>
-                  Total: {total === 0 ? 'FREE ($0)' : formatPrice(total)}
-                </strong>
+                <strong>Total: {total === 0 ? 'FREE ($0)' : formatPrice(total)}</strong>
               </span>
             </div>
 
@@ -749,7 +898,10 @@ export function App() {
               <div className="form-divider" />
 
               <div className="form-header-row">
-                <h2>Credit Card</h2>
+                <h2 className="form-section-title">
+                  <CreditCardIcon size={20} />
+                  <span>Credit Card</span>
+                </h2>
                 <button
                   type="button"
                   className="secondary-btn fill-btn"
@@ -822,13 +974,10 @@ export function App() {
                     setScreen('shop');
                   }}
                 >
-                  ← Back
+                  <ArrowLeftIcon size={16} />
+                  <span>Back</span>
                 </button>
-                <button
-                  type="submit"
-                  className="primary-btn pay-btn"
-                  disabled={submittingOrder}
-                >
+                <button type="submit" className="primary-btn pay-btn" disabled={submittingOrder}>
                   {submittingOrder
                     ? 'Sending Order...'
                     : total === 0
@@ -842,6 +991,10 @@ export function App() {
 
         {screen === 'done' && completedOrder && (
           <section className="card done-card" aria-label="Order complete">
+            <div className="done-badge-icon" aria-hidden="true">
+              <CheckIcon size={26} />
+            </div>
+
             <div className="done-art">
               <SnowconeArt
                 flavor={getFlavorById(completedOrder.items[0]?.flavorId ?? FLAVORS[0].id)}
@@ -850,7 +1003,7 @@ export function App() {
                     ? getFlavorById(completedOrder.items[0].secondFlavorId)
                     : undefined
                 }
-                size={140}
+                size={136}
                 className="cone-bounce"
               />
             </div>
@@ -899,46 +1052,105 @@ export function App() {
 
         {screen === 'admin' && !isAdminUnlocked && (
           <section className="card admin-lock-card" aria-label="Admin Portal login">
-            <h2 className="admin-title">Admin Portal</h2>
-            <p className="admin-subtitle">Enter the admin code to open the portal.</p>
+            <div className="admin-lock-header">
+              <div className="admin-lock-icon" aria-hidden="true">
+                <LockIcon size={24} />
+              </div>
+              <h2 className="admin-title">Admin Portal</h2>
+              <p className="admin-subtitle">Enter the {ADMIN_CODE_LENGTH}-digit code to unlock</p>
+            </div>
 
-            <form className="admin-lock-form" onSubmit={handleAdminUnlock} noValidate>
-              <label className="field">
-                <span>Admin Code</span>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  className="admin-code-input"
-                  value={adminCodeInput}
-                  onChange={(e) => {
-                    setAdminCodeInput(e.target.value);
-                    if (adminCodeError) setAdminCodeError(null);
-                  }}
-                  placeholder="Enter code"
-                  autoComplete="off"
-                  autoFocus
-                />
+            <div className="pin-entry-area">
+              <label className="sr-only" htmlFor="admin-pin-input">
+                Admin Code
               </label>
+              <input
+                ref={adminInputRef}
+                id="admin-pin-input"
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={ADMIN_CODE_LENGTH}
+                className="pin-hidden-input"
+                value={adminCodeInput}
+                onChange={(e) => updateAdminCode(e.target.value)}
+                autoComplete="off"
+                autoFocus
+                aria-label="Admin Code"
+              />
+
+              <div
+                className={`pin-slots ${adminCodeShake ? 'pin-shake' : ''}`}
+                onClick={() => adminInputRef.current?.focus()}
+                role="presentation"
+              >
+                {Array.from({ length: ADMIN_CODE_LENGTH }).map((_, index) => {
+                  const isFilled = index < adminCodeInput.length;
+                  const isActive = index === adminCodeInput.length;
+                  return (
+                    <div
+                      key={index}
+                      className={`pin-slot ${isFilled ? 'filled' : ''} ${
+                        isActive ? 'active' : ''
+                      } ${adminCodeError ? 'error' : ''}`}
+                    >
+                      {isFilled && <span className="pin-dot" />}
+                    </div>
+                  );
+                })}
+              </div>
 
               {adminCodeError && (
-                <div className="checkout-error" role="alert">
+                <div className="checkout-error pin-error-msg" role="alert">
                   {adminCodeError}
                 </div>
               )}
 
-              <div className="checkout-actions">
+              <div className="pin-keypad" role="group" aria-label="Admin code keypad">
+                {KEYPAD_DIGITS.map((digit) => (
+                  <button
+                    key={digit}
+                    type="button"
+                    className="keypad-btn"
+                    onClick={() => handleKeypadDigit(digit)}
+                  >
+                    {digit}
+                  </button>
+                ))}
                 <button
                   type="button"
-                  className="secondary-btn"
-                  onClick={handleExitAdmin}
+                  className="keypad-btn keypad-action"
+                  onClick={handleKeypadClear}
+                  aria-label="Clear code"
                 >
-                  ← Back to Shop
+                  Clear
                 </button>
-                <button type="submit" className="primary-btn pay-btn">
-                  Unlock Admin Portal
+                <button
+                  type="button"
+                  className="keypad-btn"
+                  onClick={() => handleKeypadDigit('0')}
+                >
+                  0
+                </button>
+                <button
+                  type="button"
+                  className="keypad-btn keypad-action"
+                  onClick={handleKeypadBackspace}
+                  aria-label="Delete last digit"
+                >
+                  <BackspaceIcon size={20} />
                 </button>
               </div>
-            </form>
+            </div>
+
+            <button
+              type="button"
+              className="secondary-btn admin-lock-back-btn"
+              onClick={handleExitAdmin}
+            >
+              <ArrowLeftIcon size={16} />
+              <span>Back to Shop</span>
+            </button>
           </section>
         )}
 
@@ -947,8 +1159,8 @@ export function App() {
             <section className="card admin-summary-card" aria-label="Today's snowcone prep summary">
               <div className="admin-header-row">
                 <div>
+                  <span className="eyebrow-label">Stand Dashboard</span>
                   <h2 className="admin-title">Admin Portal</h2>
-                  <p className="admin-subtitle">What to make for the day</p>
                 </div>
                 <div className="admin-header-btns">
                   <button
@@ -957,30 +1169,31 @@ export function App() {
                     onClick={() => void syncFromServer(true)}
                     disabled={isRefreshing}
                   >
-                    {isRefreshing ? 'Refreshing...' : '↻ Refresh'}
+                    <RefreshIcon size={15} className={isRefreshing ? 'spin-icon' : ''} />
+                    <span>{isRefreshing ? 'Syncing' : 'Refresh'}</span>
                   </button>
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    onClick={handleExitAdmin}
-                  >
-                    ← Shop
+                  <button type="button" className="secondary-btn" onClick={handleExitAdmin}>
+                    <ArrowLeftIcon size={15} />
+                    <span>Shop</span>
                   </button>
                 </div>
               </div>
 
               <div className={`sync-banner sync-${syncState}`} role="status">
-                {syncState === 'live' &&
-                  'Live · Orders & coupons sync across all phones automatically'}
-                {syncState === 'loading' && 'Connecting to shared order list...'}
-                {syncState === 'offline' &&
-                  "Offline · Couldn't reach server (showing cached data from this device)"}
+                <span className={`sync-dot sync-dot-${syncState}`} aria-hidden="true" />
+                <span>
+                  {syncState === 'live' &&
+                    'Live · Orders & coupons sync across all phones automatically'}
+                  {syncState === 'loading' && 'Connecting to shared order list...'}
+                  {syncState === 'offline' &&
+                    "Offline · Showing cached data from this device"}
+                </span>
               </div>
 
               <div className="stats-grid">
                 <div className="stat-box stat-todo">
                   <span className="stat-value">{prepSummary.pendingCones}</span>
-                  <span className="stat-label">Snowcones to Make</span>
+                  <span className="stat-label">To Make</span>
                 </div>
                 <div className="stat-box stat-total">
                   <span className="stat-value">{prepSummary.totalCones}</span>
@@ -992,7 +1205,7 @@ export function App() {
                 </div>
               </div>
 
-              <h3 className="step-heading">Snowcones Needed by Flavor</h3>
+              <h3 className="section-subheading">Snowcones Needed by Flavor</h3>
               <div className="prep-flavor-grid">
                 {FLAVORS.map((flavor) => {
                   const toMake = prepSummary.pendingByFlavor[flavor.id] ?? 0;
@@ -1001,9 +1214,11 @@ export function App() {
                     <div
                       key={flavor.id}
                       className={`prep-flavor-card ${toMake > 0 ? 'has-pending' : ''}`}
-                      style={{ borderColor: flavor.primaryColor }}
+                      style={{
+                        borderLeftColor: flavor.primaryColor,
+                      }}
                     >
-                      <SnowconeArt flavor={flavor} size={46} />
+                      <SnowconeArt flavor={flavor} size={44} />
                       <div className="prep-flavor-info">
                         <div className="prep-flavor-name">{flavor.name}</div>
                         <div className="prep-flavor-count">
@@ -1017,33 +1232,156 @@ export function App() {
               </div>
             </section>
 
-            <section className="card admin-qr-card" aria-label="Printable shop QR code">
+            <section className="card admin-orders-card" aria-label="All orders">
               <div className="cart-header">
-                <h3>Shop QR Code</h3>
-                <button
-                  type="button"
-                  className="primary-btn print-qr-btn"
-                  onClick={() => window.print()}
-                >
-                  🖨️ Print QR Sign
-                </button>
-              </div>
-              <div className="qr-card-content">
-                <ShopQrCode size={180} />
-                <div className="qr-card-text">
-                  <p className="qr-subtitle">
-                    Show this code on your screen or print a sign for the stand so anyone can scan
-                    and order!
-                  </p>
-                  <div className="qr-url-pill">{SHOP_DISPLAY_URL}</div>
+                <div>
+                  <h3>All Orders ({prepSummary.totalOrders})</h3>
                 </div>
+                {orders.length > 0 && (
+                  <button
+                    type="button"
+                    className={`clear-all-btn ${confirmClearAll ? 'confirming' : ''}`}
+                    onClick={handleClearAllOrders}
+                  >
+                    {confirmClearAll ? 'Tap Again to Clear All' : 'Clear All'}
+                  </button>
+                )}
               </div>
+
+              {orders.length > 0 && (
+                <div className="filter-tabs" role="tablist" aria-label="Filter orders">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={orderFilter === 'all'}
+                    className={`filter-tab ${orderFilter === 'all' ? 'active' : ''}`}
+                    onClick={() => setOrderFilter('all')}
+                  >
+                    All ({orders.length})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={orderFilter === 'pending'}
+                    className={`filter-tab ${orderFilter === 'pending' ? 'active' : ''}`}
+                    onClick={() => setOrderFilter('pending')}
+                  >
+                    To Make ({prepSummary.pendingOrders})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={orderFilter === 'done'}
+                    className={`filter-tab ${orderFilter === 'done' ? 'active' : ''}`}
+                    onClick={() => setOrderFilter('done')}
+                  >
+                    Made ({orders.length - prepSummary.pendingOrders})
+                  </button>
+                </div>
+              )}
+
+              {filteredOrders.length === 0 ? (
+                <p className="empty-cart">
+                  {orders.length === 0
+                    ? 'No orders yet! Orders placed in the shop will show up here.'
+                    : 'No orders in this filter.'}
+                </p>
+              ) : (
+                <ul className="order-list">
+                  {filteredOrders.map((order) => {
+                    const isDone = order.status === 'done';
+                    return (
+                      <li
+                        key={order.id}
+                        className={`order-card ${isDone ? 'order-done' : 'order-pending'}`}
+                      >
+                        <div className="order-card-top">
+                          <div>
+                            <div className="order-customer">{order.customerName}</div>
+                            <div className="order-meta">
+                              #{order.orderNumber}
+                              {order.createdAt ? ` · ${formatOrderTime(order.createdAt)}` : ''}
+                              {' · '}
+                              <strong>
+                                {order.totalDollars === 0
+                                  ? 'FREE ($0)'
+                                  : formatPrice(order.totalDollars)}
+                              </strong>
+                              {order.couponCode && (
+                                <span className="order-coupon-tag">
+                                  {' '}
+                                  · Coupon: {order.couponCode}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <span className={`status-pill ${isDone ? 'done' : 'pending'}`}>
+                            {isDone ? 'Made' : 'To Make'}
+                          </span>
+                        </div>
+
+                        <ul className="order-items-list">
+                          {order.items.map((item, idx) => {
+                            const flavor = getFlavorById(item.flavorId);
+                            const secondFlavor = item.secondFlavorId
+                              ? getFlavorById(item.secondFlavorId)
+                              : undefined;
+                            return (
+                              <li
+                                key={`${item.flavorId}-${item.secondFlavorId ?? 'single'}-${idx}`}
+                                className="order-item-chip"
+                              >
+                                <SnowconeArt
+                                  flavor={flavor}
+                                  secondFlavor={secondFlavor}
+                                  size={26}
+                                />
+                                <span>
+                                  <strong>{item.quantity} ×</strong>{' '}
+                                  {secondFlavor
+                                    ? `1/2 ${item.flavorName} + 1/2 ${item.secondFlavorName}`
+                                    : item.flavorName}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+
+                        <div className="order-card-actions">
+                          <button
+                            type="button"
+                            className={isDone ? 'secondary-btn toggle-btn' : 'primary-btn toggle-btn'}
+                            onClick={() => void handleToggleOrderStatus(order)}
+                          >
+                            {isDone ? (
+                              <span>Mark To Make</span>
+                            ) : (
+                              <>
+                                <CheckIcon size={16} />
+                                <span>Mark Made</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className="remove-btn"
+                            onClick={() => void handleDeleteOrder(order.id)}
+                            aria-label={`Delete order ${order.orderNumber}`}
+                          >
+                            <TrashIcon size={16} />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </section>
 
             <section className="card admin-coupons-card" aria-label="Coupon codes">
               <div className="cart-header">
                 <h3>Coupon Codes</h3>
-                <span className="cart-count">Override snowcone price</span>
+                <span className="cart-count-pill">Price Override</span>
               </div>
 
               <form className="coupon-admin-form" onSubmit={handleSaveCoupon}>
@@ -1121,7 +1459,7 @@ export function App() {
                         onClick={() => void handleDeleteCoupon(coupon.code)}
                         aria-label={`Delete coupon ${coupon.code}`}
                       >
-                        ✕
+                        <TrashIcon size={15} />
                       </button>
                     </li>
                   ))}
@@ -1129,104 +1467,31 @@ export function App() {
               )}
             </section>
 
-            <section className="card admin-orders-card" aria-label="All orders">
+            <section className="card admin-qr-card" aria-label="Printable shop QR code">
               <div className="cart-header">
-                <h3>All Orders ({prepSummary.totalOrders})</h3>
-                {orders.length > 0 && (
-                  <button
-                    type="button"
-                    className={`clear-all-btn ${confirmClearAll ? 'confirming' : ''}`}
-                    onClick={handleClearAllOrders}
-                  >
-                    {confirmClearAll ? 'Tap Again to Clear All' : 'Clear All'}
-                  </button>
-                )}
+                <div>
+                  <span className="eyebrow-label">Stand Signage</span>
+                  <h3>Shop QR Code</h3>
+                </div>
+                <button
+                  type="button"
+                  className="primary-btn print-qr-btn"
+                  onClick={() => window.print()}
+                >
+                  <PrinterIcon size={17} />
+                  <span>Print QR Sign</span>
+                </button>
               </div>
-
-              {sortedOrders.length === 0 ? (
-                <p className="empty-cart">
-                  No orders yet! Orders placed in the shop will show up here.
-                </p>
-              ) : (
-                <ul className="order-list">
-                  {sortedOrders.map((order) => {
-                    const isDone = order.status === 'done';
-                    return (
-                      <li
-                        key={order.id}
-                        className={`order-card ${isDone ? 'order-done' : 'order-pending'}`}
-                      >
-                        <div className="order-card-top">
-                          <div>
-                            <div className="order-customer">{order.customerName}</div>
-                            <div className="order-meta">
-                              #{order.orderNumber}
-                              {order.createdAt ? ` · ${formatOrderTime(order.createdAt)}` : ''}
-                              {' · '}
-                              <strong>
-                                {order.totalDollars === 0
-                                  ? 'FREE ($0)'
-                                  : formatPrice(order.totalDollars)}
-                              </strong>
-                              {order.couponCode && (
-                                <span className="order-coupon-tag"> · Coupon: {order.couponCode}</span>
-                              )}
-                            </div>
-                          </div>
-                          <span className={`status-pill ${isDone ? 'done' : 'pending'}`}>
-                            {isDone ? 'Made ✓' : 'To Make'}
-                          </span>
-                        </div>
-
-                        <ul className="order-items-list">
-                          {order.items.map((item, idx) => {
-                            const flavor = getFlavorById(item.flavorId);
-                            const secondFlavor = item.secondFlavorId
-                              ? getFlavorById(item.secondFlavorId)
-                              : undefined;
-                            return (
-                              <li
-                                key={`${item.flavorId}-${item.secondFlavorId ?? 'single'}-${idx}`}
-                                className="order-item-chip"
-                              >
-                                <SnowconeArt
-                                  flavor={flavor}
-                                  secondFlavor={secondFlavor}
-                                  size={28}
-                                />
-                                <span>
-                                  <strong>{item.quantity} ×</strong>{' '}
-                                  {secondFlavor
-                                    ? `1/2 ${item.flavorName} + 1/2 ${item.secondFlavorName}`
-                                    : item.flavorName}
-                                </span>
-                              </li>
-                            );
-                          })}
-                        </ul>
-
-                        <div className="order-card-actions">
-                          <button
-                            type="button"
-                            className={isDone ? 'secondary-btn toggle-btn' : 'primary-btn toggle-btn'}
-                            onClick={() => void handleToggleOrderStatus(order)}
-                          >
-                            {isDone ? 'Mark To Make' : 'Mark Made ✓'}
-                          </button>
-                          <button
-                            type="button"
-                            className="remove-btn"
-                            onClick={() => void handleDeleteOrder(order.id)}
-                            aria-label={`Delete order ${order.orderNumber}`}
-                          >
-                            ✕
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+              <div className="qr-card-content">
+                <ShopQrCode size={176} />
+                <div className="qr-card-text">
+                  <p className="qr-subtitle">
+                    Show this code on your screen or print a sign for the stand so anyone can scan
+                    and order!
+                  </p>
+                  <div className="qr-url-pill">{SHOP_DISPLAY_URL}</div>
+                </div>
+              </div>
             </section>
           </>
         )}

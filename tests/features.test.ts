@@ -1,17 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { ADMIN_ACCESS_CODE, isValidAdminCode } from '../src/adminAuth';
+import {
+  ADMIN_ACCESS_CODE,
+  ADMIN_CODE_LENGTH,
+  isValidAdminCode,
+  sanitizeAdminCodeInput,
+} from '../src/adminAuth';
 import { SHOP_URL, buildQrMatrix } from '../src/components/ShopQrCode';
 import { THEME_STORAGE_KEY, loadTheme, saveTheme } from '../src/theme';
 
 describe('admin access code', () => {
   it('requires code 22 and rejects wrong or blank inputs', () => {
     expect(ADMIN_ACCESS_CODE).toBe('22');
+    expect(ADMIN_CODE_LENGTH).toBe(2);
     expect(isValidAdminCode('22')).toBe(true);
     expect(isValidAdminCode(' 22 ')).toBe(true);
     expect(isValidAdminCode('')).toBe(false);
     expect(isValidAdminCode('2')).toBe(false);
     expect(isValidAdminCode('222')).toBe(false);
     expect(isValidAdminCode('00')).toBe(false);
+  });
+
+  it('sanitizes admin PIN input to numeric digits up to code length', () => {
+    expect(sanitizeAdminCodeInput('22')).toBe('22');
+    expect(sanitizeAdminCodeInput('2a2b9')).toBe('22');
+    expect(sanitizeAdminCodeInput(' 9 8 7 ')).toBe('98');
+    expect(sanitizeAdminCodeInput('abc')).toBe('');
   });
 });
 
