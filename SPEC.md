@@ -7,18 +7,19 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
 
 ## Scope
 
-- **One product, two styles:**
+- **Products:**
   - Single-flavor snowcone: **$2**.
   - Half & half snowcone (two flavors in one cone): **$2.50**.
-- **Five flavor options:**
+  - Pup Cup: **$1** (separate 3rd tab with custom Pup Cup artwork; no flavor picker).
+- **Five snowcone flavor options** (displayed by name only, no flavor description/tagline line in the UI):
   1. Grape
-  2. Tiger's Blood (watermelon & strawberry with a hint of coconut)
+  2. Tiger's Blood
   3. Lemon Lime
-  4. Cotton Candy (pink)
-  5. Bring Your Own (e.g. Coke, Diet Coke, etc.)
-- **Shop:** Toggle between **1 Flavor ($2)** and **1/2 & 1/2 (2 Flavors) ($2.50)**. In half & half
-  mode, pick a first half and a second half (the two must differ; picking the other half's flavor
-  swaps them). Snowcone art shows both colors split down the middle.
+  4. Cotton Candy
+  5. Bring Your Own
+- **Shop:** Toggle between **1 Flavor ($2)**, **1/2 & 1/2 ($2.50)**, and **Pup Cup ($1)**. In half &
+  half mode, pick a first half and a second half (the two must differ; picking the other half's
+  flavor swaps them). Snowcone art shows both colors split down the middle.
 - **Cart:** Simple add/increment/decrement/remove. Same flavor pair in either order merges into one
   line (Grape + Cotton Candy = Cotton Candy + Grape).
 - **Checkout:** Dedicated, **required Customer Name** field plus a kid-friendly credit card form with
@@ -31,11 +32,13 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
   **Print QR Sign** button in the Admin Portal that prints a clean black-on-white stand poster.
 - **Coupon Codes at Checkout:** Optional coupon code input at checkout. A matching Admin Portal
   coupon (case-insensitive) overrides the price of **every** snowcone in the order, single or half &
-  half, including `$0` / FREE.
+  half, including `$0` / FREE, and applies to Pup Cups without raising their price above `$1`.
 - **Admin Portal:** **Admin Portal** button on the same URL, protected by admin code **`22`**
   (re-locks when exiting to the Shop). Shows:
-  - Snowcones to Make, Total Ordered, Total Sales.
-  - Per-flavor "to make" counts. A half & half cone counts as 0.5 of each flavor.
+  - Top-of-window new-order popup alert when new pending orders arrive on sync, with a **View**
+    button, dismiss button, and an optional gentle chime with a **Sound On / Muted** toggle.
+  - To Make, Total Ordered, Total Sales.
+  - Per-flavor and Pup Cup "to make" counts. A half & half cone counts as 0.5 of each flavor.
   - Printable Shop QR Code card (`Print QR Sign`).
   - All orders (pending first), with Mark Made ✓ toggle, single delete, and two-tap Clear All.
   - Coupon Codes manager: create/update/delete codes with a per-snowcone price.
@@ -89,3 +92,7 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
   Coke) (Nick asked).
 - 2026-12-30: Customer Name is required at checkout; the card fields still have zero validation (Nick
   asked).
+- 2026-12-31: Add **Pup Cup ($1)** as a 3rd tab next to 1 Flavor and 1/2 & 1/2 (own cup art, no
+  flavor picker, tracked in Admin prep counts), remove the second-line flavor description/tagline
+  copy from the Shop UI, and add a top-of-window Admin Portal new-order popup with a gentle chime
+  and mute toggle (Nick asked).

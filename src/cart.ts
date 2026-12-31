@@ -1,4 +1,13 @@
-import { HALF_AND_HALF_PRICE, SNOWCONE_PRICE, getFlavorById, type Flavor } from './flavors';
+import {
+  HALF_AND_HALF_PRICE,
+  PUP_CUP,
+  PUP_CUP_ID,
+  PUP_CUP_PRICE,
+  SNOWCONE_PRICE,
+  getFlavorById,
+  isPupCup,
+  type Flavor,
+} from './flavors';
 
 /** Most cones allowed on one cart line; the orders API enforces the same limit. */
 export const MAX_ITEM_QUANTITY = 99;
@@ -39,11 +48,16 @@ export function getCartItemKey(flavorId: string, secondFlavorId?: string): strin
 }
 
 export function getItemUnitPrice(
-  item: Pick<CartItem, 'secondFlavorId'>,
+  item: Pick<CartItem, 'secondFlavorId'> & { flavorId?: string },
   overrideUnitPrice?: number | null,
 ): number {
+  const pupCup = Boolean(item.flavorId && isPupCup(item.flavorId));
   if (overrideUnitPrice !== undefined && overrideUnitPrice !== null) {
-    return Math.round(overrideUnitPrice * 100) / 100;
+    const rounded = Math.round(overrideUnitPrice * 100) / 100;
+    return pupCup ? Math.min(PUP_CUP_PRICE, rounded) : rounded;
+  }
+  if (pupCup) {
+    return PUP_CUP_PRICE;
   }
   return item.secondFlavorId ? HALF_AND_HALF_PRICE : SNOWCONE_PRICE;
 }
@@ -55,7 +69,10 @@ export function addToCart(
   secondFlavorId?: string,
 ): CartItem[] {
   const safeQty = Math.min(MAX_ITEM_QUANTITY, Math.max(1, Math.floor(quantity)));
-  const cleanSecond = secondFlavorId && secondFlavorId !== flavorId ? secondFlavorId : undefined;
+  const cleanSecond =
+    !isPupCup(flavorId) && secondFlavorId && secondFlavorId !== flavorId && !isPupCup(secondFlavorId)
+      ? secondFlavorId
+      : undefined;
   const key = getCartItemKey(flavorId, cleanSecond);
   const existing = cart.find((item) => item.key === key);
   if (existing) {
@@ -110,7 +127,14 @@ export function formatPrice(dollars: number): string {
   return `$${rounded.toFixed(2)}`;
 }
 
-export function formatItemLabel(flavorName: string, secondFlavorName?: string): string {
+export function formatItemLabel(
+  flavorName: string,
+  secondFlavorName?: string,
+  flavorId?: string,
+): string {
+  if (flavorId === PUP_CUP_ID || flavorName === PUP_CUP.name) {
+    return PUP_CUP.name;
+  }
   return secondFlavorName
     ? `1/2 ${flavorName} + 1/2 ${secondFlavorName}`
     : `${flavorName} Snowcone`;

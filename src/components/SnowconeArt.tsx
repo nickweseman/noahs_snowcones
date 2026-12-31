@@ -1,5 +1,6 @@
 import { useId } from 'react';
-import type { Flavor } from '../flavors';
+import { isPupCup, type Flavor } from '../flavors';
+import { PupCupArt } from './PupCupArt';
 
 interface SnowconeArtProps {
   flavor: Flavor;
@@ -15,6 +16,9 @@ export function SnowconeArt({
   className = '',
 }: SnowconeArtProps) {
   const uid = useId().replace(/:/g, '');
+  if (isPupCup(flavor.id)) {
+    return <PupCupArt size={size} className={className} />;
+  }
   const leftGradId = `snow-grad-l-${uid}`;
   const rightGradId = `snow-grad-r-${uid}`;
   const leftClipId = `snow-clip-l-${uid}`;

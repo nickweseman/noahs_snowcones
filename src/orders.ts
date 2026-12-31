@@ -1,4 +1,4 @@
-import { FLAVORS, getFlavorById } from './flavors';
+import { ALL_PREP_ITEMS, getFlavorById } from './flavors';
 import { getItemUnitPrice, type CartItem, type FakeCardDetails } from './cart';
 import { roundMoney, type Coupon } from './coupons';
 import { getBrowserStorage } from './storage';
@@ -144,7 +144,7 @@ export function getPrepSummary(orders: StoredOrder[]): PrepSummary {
   const pendingByFlavor: Record<string, number> = {};
   const totalByFlavor: Record<string, number> = {};
 
-  for (const flavor of FLAVORS) {
+  for (const flavor of ALL_PREP_ITEMS) {
     pendingByFlavor[flavor.id] = 0;
     totalByFlavor[flavor.id] = 0;
   }

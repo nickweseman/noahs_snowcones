@@ -1,5 +1,7 @@
 export const SNOWCONE_PRICE = 2;
 export const HALF_AND_HALF_PRICE = 2.5;
+export const PUP_CUP_PRICE = 1;
+export const PUP_CUP_ID = 'pup-cup';
 
 export interface Flavor {
   id: string;
@@ -60,6 +62,23 @@ export const FLAVORS: readonly Flavor[] = [
   },
 ] as const;
 
+export const PUP_CUP: Flavor = {
+  id: PUP_CUP_ID,
+  name: 'Pup Cup',
+  tagline: '',
+  primaryColor: '#f59e0b',
+  secondaryColor: '#d97706',
+  accentColor: '#fef3c7',
+  textColor: '#ffffff',
+};
+
+export const ALL_PREP_ITEMS: readonly Flavor[] = [...FLAVORS, PUP_CUP] as const;
+
+export function isPupCup(flavorId: string): boolean {
+  return flavorId === PUP_CUP_ID;
+}
+
 export function getFlavorById(id: string): Flavor {
+  if (id === PUP_CUP_ID) return PUP_CUP;
   return FLAVORS.find((f) => f.id === id) ?? FLAVORS[0];
 }

@@ -33,6 +33,7 @@ import {
   ArrowRightIcon,
   BackspaceIcon,
   BagIcon,
+  BellIcon,
   CheckIcon,
   CloseIcon,
   CreditCardIcon,
@@ -42,6 +43,8 @@ import {
   RefreshIcon,
   SunIcon,
   TrashIcon,
+  VolumeOffIcon,
+  VolumeOnIcon,
 } from './components/Icons';
 import { SHOP_DISPLAY_URL, ShopQrCode } from './components/ShopQrCode';
 import { SnowconeArt } from './components/SnowconeArt';
@@ -53,7 +56,25 @@ import {
   upsertCoupon,
   type Coupon,
 } from './coupons';
-import { FLAVORS, HALF_AND_HALF_PRICE, SNOWCONE_PRICE, getFlavorById } from './flavors';
+import {
+  ALL_PREP_ITEMS,
+  FLAVORS,
+  HALF_AND_HALF_PRICE,
+  PUP_CUP,
+  PUP_CUP_PRICE,
+  SNOWCONE_PRICE,
+  getFlavorById,
+  isPupCup,
+} from './flavors';
+import {
+  detectNewPendingOrders,
+  formatOrderItemsShort,
+  loadAdminSoundEnabled,
+  mergeAlertOrders,
+  playNewOrderChime,
+  primeOrderChime,
+  saveAdminSoundEnabled,
+} from './orderAlerts';
 import {
   buildOrder,
   deleteOrder,
@@ -69,6 +90,7 @@ import { createSyncGuard } from './syncGuard';
 import { loadTheme, saveTheme, type ThemeMode } from './theme';
 
 type Screen = 'shop' | 'checkout' | 'done' | 'admin';
+type ShopMode = 'single' | 'half' | 'pup-cup';
 type OrderFilter = 'all' | 'pending' | 'done';
 
 const EMPTY_CARD: FakeCardDetails = {
@@ -86,6 +108,21 @@ function formatCouponPriceLabel(pricePerSnowcone: number): string {
     : `${formatPrice(pricePerSnowcone)} each`;
 }
 
+function formatCartCountLabel(cart: CartItem[], count: number, lowercase = false): string {
+  if (count === 0) return 'Empty';
+  const hasPupCup = cart.some((item) => isPupCup(item.flavorId));
+  const hasSnowcone = cart.some((item) => !isPupCup(item.flavorId));
+  let noun: string;
+  if (hasPupCup && !hasSnowcone) {
+    noun = count === 1 ? 'Pup Cup' : 'Pup Cups';
+  } else if (hasSnowcone && !hasPupCup) {
+    noun = count === 1 ? 'Snowcone' : 'Snowcones';
+  } else {
+    noun = count === 1 ? 'Item' : 'Items';
+  }
+  return `${count} ${lowercase ? noun.toLowerCase() : noun}`;
+}
+
 export function App() {
   const [screen, setScreen] = useState<Screen>('shop');
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
@@ -94,7 +131,7 @@ export function App() {
   const [adminCodeError, setAdminCodeError] = useState<string | null>(null);
   const [adminCodeShake, setAdminCodeShake] = useState<boolean>(false);
   const [orderFilter, setOrderFilter] = useState<OrderFilter>('all');
-  const [isHalfAndHalf, setIsHalfAndHalf] = useState<boolean>(false);
+  const [shopMode, setShopMode] = useState<ShopMode>('single');
   const [selectedFlavorId, setSelectedFlavorId] = useState<string>(FLAVORS[0].id);
   const [secondFlavorId, setSecondFlavorId] = useState<string>(FLAVORS[1].id);
   const [qty, setQty] = useState<number>(1);
@@ -116,6 +153,10 @@ export function App() {
   const [submittingOrder, setSubmittingOrder] = useState<boolean>(false);
   const [customerNameError, setCustomerNameError] = useState<boolean>(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [adminSoundEnabled, setAdminSoundEnabled] = useState<boolean>(() =>
+    loadAdminSoundEnabled(),
+  );
+  const [newOrderAlerts, setNewOrderAlerts] = useState<StoredOrder[]>([]);
 
   const adminResetTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -124,6 +165,13 @@ export function App() {
   const orderAttemptRef = useRef<{ randomNumber: number; now: Date } | null>(null);
   const customerNameRef = useRef<HTMLInputElement | null>(null);
   const adminInputRef = useRef<HTMLInputElement | null>(null);
+  const ordersSectionRef = useRef<HTMLElement | null>(null);
+  const isAdminActiveRef = useRef<boolean>(false);
+  const adminSoundEnabledRef = useRef<boolean>(adminSoundEnabled);
+  const seenOrderIdsRef = useRef<Set<string> | null>(null);
+
+  isAdminActiveRef.current = screen === 'admin' && isAdminUnlocked;
+  adminSoundEnabledRef.current = adminSoundEnabled;
 
   const clearAdminResetTimer = useCallback(() => {
     if (adminResetTimerRef.current !== null) {
@@ -152,6 +200,20 @@ export function App() {
       if (canApply()) {
         setOrders(remoteOrders);
         setCoupons(remoteCoupons);
+        if (isAdminActiveRef.current) {
+          if (seenOrderIdsRef.current === null) {
+            seenOrderIdsRef.current = new Set(remoteOrders.map((o) => o.id));
+          } else {
+            const newlyArrived = detectNewPendingOrders(seenOrderIdsRef.current, remoteOrders);
+            for (const order of remoteOrders) {
+              seenOrderIdsRef.current.add(order.id);
+            }
+            if (newlyArrived.length > 0 && adminSoundEnabledRef.current) {
+              playNewOrderChime();
+            }
+            setNewOrderAlerts((prev) => mergeAlertOrders(prev, newlyArrived, remoteOrders));
+          }
+        }
       }
       setSyncState('live');
     } catch {
@@ -209,7 +271,13 @@ export function App() {
   }, [screen]);
 
   useEffect(() => {
-    if (screen !== 'admin' || !isAdminUnlocked) return;
+    if (screen !== 'admin' || !isAdminUnlocked) {
+      seenOrderIdsRef.current = null;
+      setNewOrderAlerts([]);
+      return;
+    }
+    seenOrderIdsRef.current = null;
+    setNewOrderAlerts([]);
     void syncFromServer();
     const timer = window.setInterval(() => {
       if (!document.hidden) {
@@ -225,9 +293,15 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [confirmClearAll]);
 
-  const selectedFlavor = getFlavorById(selectedFlavorId);
+  const isHalfAndHalf = shopMode === 'half';
+  const isPupCupMode = shopMode === 'pup-cup';
+  const selectedFlavor = isPupCupMode ? PUP_CUP : getFlavorById(selectedFlavorId);
   const selectedSecondFlavor = isHalfAndHalf ? getFlavorById(secondFlavorId) : undefined;
-  const currentConePrice = isHalfAndHalf ? HALF_AND_HALF_PRICE : SNOWCONE_PRICE;
+  const currentConePrice = isPupCupMode
+    ? PUP_CUP_PRICE
+    : isHalfAndHalf
+      ? HALF_AND_HALF_PRICE
+      : SNOWCONE_PRICE;
   const itemCount = getItemCount(cart);
   const regularTotal = getCartTotal(cart);
   const activeCoupon = appliedCouponCode ? findCoupon(coupons, appliedCouponCode) ?? null : null;
@@ -248,9 +322,9 @@ export function App() {
     setSecondFlavorId(id);
   }
 
-  function handleToggleHalfAndHalf(nextHalf: boolean) {
-    setIsHalfAndHalf(nextHalf);
-    if (nextHalf && secondFlavorId === selectedFlavorId) {
+  function handleSelectShopMode(nextMode: ShopMode) {
+    setShopMode(nextMode);
+    if (nextMode === 'half' && secondFlavorId === selectedFlavorId) {
       const other = FLAVORS.find((f) => f.id !== selectedFlavorId) ?? FLAVORS[1];
       setSecondFlavorId(other.id);
     }
@@ -259,15 +333,35 @@ export function App() {
   function handleAddToCart() {
     const secondId = isHalfAndHalf ? secondFlavorId : undefined;
     setCart((prev) => addToCart(prev, selectedFlavor.id, qty, secondId));
-    const label = selectedSecondFlavor
-      ? `${qty} × 1/2 ${selectedFlavor.name} + 1/2 ${selectedSecondFlavor.name}`
-      : `${qty} ${selectedFlavor.name}`;
+    const label = isPupCupMode
+      ? `${qty} ${qty === 1 ? 'Pup Cup' : 'Pup Cups'}`
+      : selectedSecondFlavor
+        ? `${qty} × 1/2 ${selectedFlavor.name} + 1/2 ${selectedSecondFlavor.name}`
+        : `${qty} ${selectedFlavor.name}`;
     setJustAdded(label);
     setQty(1);
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
     toastTimerRef.current = window.setTimeout(() => setJustAdded(null), 1800);
+  }
+
+  function handleToggleAdminSound() {
+    const next = !adminSoundEnabled;
+    setAdminSoundEnabled(next);
+    saveAdminSoundEnabled(next);
+    if (next) {
+      primeOrderChime();
+      playNewOrderChime();
+    }
+  }
+
+  function handleViewAlertOrders() {
+    if (orderFilter === 'done') {
+      setOrderFilter('pending');
+    }
+    setNewOrderAlerts([]);
+    ordersSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function handleToggleTheme() {
@@ -351,6 +445,8 @@ export function App() {
 
   function handleExitAdmin() {
     clearAdminResetTimer();
+    seenOrderIdsRef.current = null;
+    setNewOrderAlerts([]);
     setConfirmClearAll(false);
     setIsAdminUnlocked(false);
     setAdminCodeInput('');
@@ -367,6 +463,7 @@ export function App() {
     setAdminCodeShake(false);
 
     if (isValidAdminCode(cleaned)) {
+      primeOrderChime();
       setIsAdminUnlocked(true);
       setAdminCodeInput('');
       setAdminCodeError(null);
@@ -448,7 +545,7 @@ export function App() {
 
   function handleStartOver() {
     setCompletedOrder(null);
-    setIsHalfAndHalf(false);
+    setShopMode('single');
     setSelectedFlavorId(FLAVORS[0].id);
     setSecondFlavorId(FLAVORS[1].id);
     setQty(1);
@@ -458,6 +555,9 @@ export function App() {
   async function handleToggleOrderStatus(order: StoredOrder) {
     const nextStatus = order.status === 'done' ? 'pending' : 'done';
     setOrders((prev) => toggleOrderStatus(prev, order.id));
+    if (nextStatus === 'done') {
+      setNewOrderAlerts((prev) => prev.filter((alert) => alert.id !== order.id));
+    }
     try {
       await runMutation(() => patchRemoteOrderStatus(order.id, nextStatus));
       setSyncState('live');
@@ -468,6 +568,7 @@ export function App() {
 
   async function handleDeleteOrder(orderId: string) {
     setOrders((prev) => deleteOrder(prev, orderId));
+    setNewOrderAlerts((prev) => prev.filter((alert) => alert.id !== orderId));
     try {
       await runMutation(() => deleteRemoteOrder(orderId));
       setSyncState('live');
@@ -482,6 +583,7 @@ export function App() {
       return;
     }
     setOrders([]);
+    setNewOrderAlerts([]);
     setConfirmClearAll(false);
     try {
       await runMutation(() => clearRemoteOrders());
@@ -511,6 +613,53 @@ export function App() {
   return (
     <div className={`page ${showPrintPoster ? 'has-print-poster' : ''}`}>
       <FallingSnowcones />
+      {screen === 'admin' && isAdminUnlocked && newOrderAlerts.length > 0 && (
+        <div
+          className="admin-order-alert"
+          role="alert"
+          aria-live="assertive"
+        >
+          <div className="admin-order-alert-icon" aria-hidden="true">
+            <BellIcon size={20} />
+          </div>
+          <div className="admin-order-alert-body">
+            <div className="admin-order-alert-title">
+              {newOrderAlerts.length === 1
+                ? `New Order from ${newOrderAlerts[0].customerName}!`
+                : `${newOrderAlerts.length} New Orders!`}
+            </div>
+            <div className="admin-order-alert-detail">
+              {newOrderAlerts.length === 1
+                ? `${formatOrderItemsShort(newOrderAlerts[0])} · ${
+                    newOrderAlerts[0].totalDollars === 0
+                      ? 'FREE ($0)'
+                      : formatPrice(newOrderAlerts[0].totalDollars)
+                  }`
+                : newOrderAlerts
+                    .slice(0, 3)
+                    .map((order) => `${order.customerName} (${order.totalItems})`)
+                    .join(' · ')}
+            </div>
+          </div>
+          <div className="admin-order-alert-actions">
+            <button
+              type="button"
+              className="admin-alert-view-btn"
+              onClick={handleViewAlertOrders}
+            >
+              View
+            </button>
+            <button
+              type="button"
+              className="admin-alert-dismiss-btn"
+              onClick={() => setNewOrderAlerts([])}
+              aria-label="Dismiss new order notification"
+            >
+              <CloseIcon size={16} />
+            </button>
+          </div>
+        </div>
+      )}
       <header className="header">
         <div className="header-accent-bar" aria-hidden="true" />
         <div className="header-inner">
@@ -526,8 +675,8 @@ export function App() {
             <div className="brand-text">
               <h1>Noah&apos;s Snowcones</h1>
               <span className="price-pill">
-                {formatPrice(SNOWCONE_PRICE)} Single · {formatPrice(HALF_AND_HALF_PRICE)} Half &amp;
-                Half
+                {formatPrice(SNOWCONE_PRICE)} Cone · {formatPrice(HALF_AND_HALF_PRICE)} 1/2 &amp;
+                1/2 · {formatPrice(PUP_CUP_PRICE)} Pup Cup
               </span>
             </div>
           </button>
@@ -614,27 +763,24 @@ export function App() {
                     <span className="stage-mode-badge">Half &amp; Half Mix</span>
                   )}
                   <h2>
-                    {selectedSecondFlavor
-                      ? formatItemLabel(selectedFlavor.name, selectedSecondFlavor.name)
-                      : `${selectedFlavor.name} Snowcone`}
+                    {isPupCupMode
+                      ? PUP_CUP.name
+                      : selectedSecondFlavor
+                        ? formatItemLabel(selectedFlavor.name, selectedSecondFlavor.name)
+                        : `${selectedFlavor.name} Snowcone`}
                   </h2>
-                  <p className="tagline">
-                    {selectedSecondFlavor
-                      ? 'Two flavors mixed in one cone!'
-                      : selectedFlavor.tagline}
-                  </p>
                   <p className="big-price">{formatPrice(currentConePrice)} each</p>
                 </div>
               </div>
 
               <div className="section-block">
-                <div className="mode-toggle" role="radiogroup" aria-label="Snowcone style">
+                <div className="mode-toggle" role="radiogroup" aria-label="Product style">
                   <button
                     type="button"
                     role="radio"
-                    aria-checked={!isHalfAndHalf}
-                    className={`mode-btn ${!isHalfAndHalf ? 'selected' : ''}`}
-                    onClick={() => handleToggleHalfAndHalf(false)}
+                    aria-checked={shopMode === 'single'}
+                    className={`mode-btn ${shopMode === 'single' ? 'selected' : ''}`}
+                    onClick={() => handleSelectShopMode('single')}
                   >
                     <span className="mode-btn-title">1 Flavor</span>
                     <strong className="mode-btn-price">{formatPrice(SNOWCONE_PRICE)}</strong>
@@ -642,61 +788,72 @@ export function App() {
                   <button
                     type="button"
                     role="radio"
-                    aria-checked={isHalfAndHalf}
-                    className={`mode-btn ${isHalfAndHalf ? 'selected' : ''}`}
-                    onClick={() => handleToggleHalfAndHalf(true)}
+                    aria-checked={shopMode === 'half'}
+                    className={`mode-btn ${shopMode === 'half' ? 'selected' : ''}`}
+                    onClick={() => handleSelectShopMode('half')}
                   >
-                    <span className="mode-btn-title">1/2 &amp; 1/2 (2 Flavors)</span>
+                    <span className="mode-btn-title">1/2 &amp; 1/2</span>
                     <strong className="mode-btn-price">{formatPrice(HALF_AND_HALF_PRICE)}</strong>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={shopMode === 'pup-cup'}
+                    className={`mode-btn ${shopMode === 'pup-cup' ? 'selected' : ''}`}
+                    onClick={() => handleSelectShopMode('pup-cup')}
+                  >
+                    <span className="mode-btn-title">Pup Cup</span>
+                    <strong className="mode-btn-price">{formatPrice(PUP_CUP_PRICE)}</strong>
                   </button>
                 </div>
               </div>
 
-              <div className="section-block">
-                <div className="step-header">
-                  <span className="step-pill">Step 1</span>
-                  <h3 className="step-heading">
-                    {isHalfAndHalf ? 'Pick First Half' : 'Pick a Flavor'}
-                  </h3>
-                </div>
-                <div
-                  className="flavor-grid"
-                  role="radiogroup"
-                  aria-label={isHalfAndHalf ? 'First half flavor' : 'Snowcone flavors'}
-                >
-                  {FLAVORS.map((flavor, idx) => {
-                    const isSelected = flavor.id === selectedFlavor.id;
-                    const isWide = idx === FLAVORS.length - 1 && FLAVORS.length % 2 === 1;
-                    return (
-                      <button
-                        key={flavor.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={isSelected}
-                        className={`flavor-btn ${isSelected ? 'selected' : ''} ${
-                          isWide ? 'flavor-btn-wide' : ''
-                        }`}
-                        style={{
-                          background: `linear-gradient(135deg, ${flavor.primaryColor}, ${flavor.secondaryColor})`,
-                          color: flavor.textColor,
-                        }}
-                        onClick={() => handleSelectFirstFlavor(flavor.id)}
-                      >
-                        {isSelected && (
-                          <span className="flavor-check" aria-hidden="true">
-                            <CheckIcon size={14} />
+              {!isPupCupMode && (
+                <div className="section-block">
+                  <div className="step-header">
+                    <span className="step-pill">Step 1</span>
+                    <h3 className="step-heading">
+                      {isHalfAndHalf ? 'Pick First Half' : 'Pick a Flavor'}
+                    </h3>
+                  </div>
+                  <div
+                    className="flavor-grid"
+                    role="radiogroup"
+                    aria-label={isHalfAndHalf ? 'First half flavor' : 'Snowcone flavors'}
+                  >
+                    {FLAVORS.map((flavor, idx) => {
+                      const isSelected = flavor.id === selectedFlavor.id;
+                      const isWide = idx === FLAVORS.length - 1 && FLAVORS.length % 2 === 1;
+                      return (
+                        <button
+                          key={flavor.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          className={`flavor-btn ${isSelected ? 'selected' : ''} ${
+                            isWide ? 'flavor-btn-wide' : ''
+                          }`}
+                          style={{
+                            background: `linear-gradient(135deg, ${flavor.primaryColor}, ${flavor.secondaryColor})`,
+                            color: flavor.textColor,
+                          }}
+                          onClick={() => handleSelectFirstFlavor(flavor.id)}
+                        >
+                          {isSelected && (
+                            <span className="flavor-check" aria-hidden="true">
+                              <CheckIcon size={14} />
+                            </span>
+                          )}
+                          <SnowconeArt flavor={flavor} size={50} className="flavor-btn-art" />
+                          <span className="flavor-btn-text">
+                            <span className="flavor-name">{flavor.name}</span>
                           </span>
-                        )}
-                        <SnowconeArt flavor={flavor} size={50} className="flavor-btn-art" />
-                        <span className="flavor-btn-text">
-                          <span className="flavor-name">{flavor.name}</span>
-                          {isWide && <span className="flavor-sub">{flavor.tagline}</span>}
-                        </span>
-                      </button>
-                    );
-                  })}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {isHalfAndHalf && (
                 <div className="section-block">
@@ -731,7 +888,6 @@ export function App() {
                           <SnowconeArt flavor={flavor} size={50} className="flavor-btn-art" />
                           <span className="flavor-btn-text">
                             <span className="flavor-name">{flavor.name}</span>
-                            {isWide && <span className="flavor-sub">{flavor.tagline}</span>}
                           </span>
                         </button>
                       );
@@ -781,14 +937,12 @@ export function App() {
               <div className="cart-header">
                 <h3>Your Cart</h3>
                 <span className="cart-count-pill">
-                  {itemCount === 0
-                    ? 'Empty'
-                    : `${itemCount} ${itemCount === 1 ? 'snowcone' : 'snowcones'}`}
+                  {formatCartCountLabel(cart, itemCount, true)}
                 </span>
               </div>
 
               {cart.length === 0 ? (
-                <p className="empty-cart">Pick a flavor above and tap Add to Cart!</p>
+                <p className="empty-cart">Pick a flavor or Pup Cup above and tap Add to Cart!</p>
               ) : (
                 <>
                   <ul className="cart-list">
@@ -798,7 +952,7 @@ export function App() {
                         ? getFlavorById(item.secondFlavorId)
                         : undefined;
                       const unitPrice = getItemUnitPrice(item);
-                      const label = formatItemLabel(flavor.name, secondFlavor?.name);
+                      const label = formatItemLabel(flavor.name, secondFlavor?.name, item.flavorId);
                       return (
                         <li key={item.key} className="cart-item">
                           <div className="cart-item-info">
@@ -885,9 +1039,7 @@ export function App() {
             <div className="checkout-summary">
               <div className="checkout-summary-left">
                 <BagIcon size={18} />
-                <span>
-                  {itemCount} {itemCount === 1 ? 'Snowcone' : 'Snowcones'}
-                </span>
+                <span>{formatCartCountLabel(cart, itemCount)}</span>
               </div>
               <span className="summary-price-wrap">
                 {activeCoupon && total !== regularTotal && (
@@ -979,7 +1131,7 @@ export function App() {
 
               {customerNameError && (
                 <div id="customer-name-error" className="checkout-error" role="alert">
-                  Tell us your name so we know whose snowcone it is!
+                  Tell us your name so we know whose order it is!
                 </div>
               )}
 
@@ -1113,7 +1265,8 @@ export function App() {
                   className="receipt-item"
                 >
                   <span>
-                    {item.quantity} × {formatItemLabel(item.flavorName, item.secondFlavorName)}
+                    {item.quantity} ×{' '}
+                    {formatItemLabel(item.flavorName, item.secondFlavorName, item.flavorId)}
                   </span>
                   <strong>{formatPrice(item.subtotal)}</strong>
                 </li>
@@ -1251,6 +1404,17 @@ export function App() {
                 <div className="admin-header-btns">
                   <button
                     type="button"
+                    className={`secondary-btn sound-toggle-btn ${adminSoundEnabled ? 'sound-on' : ''}`}
+                    onClick={handleToggleAdminSound}
+                    aria-pressed={adminSoundEnabled}
+                    aria-label={adminSoundEnabled ? 'Mute new order chime' : 'Unmute new order chime'}
+                    title={adminSoundEnabled ? 'Chime On (click to mute)' : 'Chime Muted (click to turn on)'}
+                  >
+                    {adminSoundEnabled ? <VolumeOnIcon size={15} /> : <VolumeOffIcon size={15} />}
+                    <span>{adminSoundEnabled ? 'Sound On' : 'Muted'}</span>
+                  </button>
+                  <button
+                    type="button"
                     className="secondary-btn refresh-btn"
                     onClick={() => void syncFromServer(true)}
                     disabled={isRefreshing}
@@ -1291,9 +1455,9 @@ export function App() {
                 </div>
               </div>
 
-              <h3 className="section-subheading">Snowcones Needed by Flavor</h3>
+              <h3 className="section-subheading">Items Needed to Make</h3>
               <div className="prep-flavor-grid">
-                {FLAVORS.map((flavor) => {
+                {ALL_PREP_ITEMS.map((flavor) => {
                   const toMake = prepSummary.pendingByFlavor[flavor.id] ?? 0;
                   const totalFlavor = prepSummary.totalByFlavor[flavor.id] ?? 0;
                   return (
@@ -1318,7 +1482,11 @@ export function App() {
               </div>
             </section>
 
-            <section className="card admin-orders-card" aria-label="All orders">
+            <section
+              ref={ordersSectionRef}
+              className="card admin-orders-card"
+              aria-label="All orders"
+            >
               <div className="cart-header">
                 <div>
                   <h3>All Orders ({prepSummary.totalOrders})</h3>
@@ -1596,7 +1764,7 @@ export function App() {
           <h1 className="print-poster-title">Noah&apos;s Snowcones</h1>
           <p className="print-poster-prices">
             {formatPrice(SNOWCONE_PRICE)} Single · {formatPrice(HALF_AND_HALF_PRICE)} Half &amp;
-            Half
+            Half · {formatPrice(PUP_CUP_PRICE)} Pup Cup
           </p>
           <div className="print-poster-qr">
             <ShopQrCode size={320} />

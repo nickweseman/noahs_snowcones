@@ -1,16 +1,18 @@
 # AGENTS.md
 
 Noah's Snowcones: a super stripped-down, kid-friendly pretend ecommerce storefront. Snowcones are
-$2 for one flavor or $2.50 for half & half (two flavors in one cone). The five flavor options are
-Grape, Tiger's Blood, Lemon Lime, Cotton Candy, and Bring Your Own (e.g. Coke, Diet Coke). Checkout
-has a required Customer Name field, a zero-validation card form with a "Use Saved Card" autofill button (never display "fake", "play", or "pretend" in
-the UI), and optional coupon codes. The storefront supports light/dark mode and shows a scannable
-QR code for `snowcones.nickweseman.com`. A same-URL Admin Portal (gated by admin code `22`) shows
-prep counts, all orders from every phone, a printable QR stand sign, and a coupon manager,
-backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) at
+$2 for one flavor or $2.50 for half & half (two flavors in one cone), plus a $1 Pup Cup product.
+The five snowcone flavor options are Grape, Tiger's Blood, Lemon Lime, Cotton Candy, and Bring Your
+Own (displayed by name only — no second-line flavor descriptions in the UI). Checkout has a required
+Customer Name field, a zero-validation card form with a "Use Saved Card" autofill button (never
+display "fake", "play", or "pretend" in the UI), and optional coupon codes. The storefront supports
+light/dark mode and shows a scannable QR code for `snowcones.nickweseman.com`. A same-URL Admin
+Portal (gated by admin code `22`) shows top-of-window new-order popup alerts with an optional chime,
+prep counts (including Pup Cups), all orders from every phone, a printable QR stand sign, and a
+coupon manager, backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) at
 `snowcones.nickweseman.com` (public, no Cloudflare Access, no secrets). Read `SPEC.md` for scope.
 
-## Status (as of 2026-12-30)
+## Status (as of 2026-12-31)
 
 - **Phase 1 & Phase 2:** Built, pushed to public GitHub repo `nickweseman/noahs_snowcones`
   (`master`), connected to Cloudflare Pages (`noahs-snowcones`, `npm run build` → `dist`) with
@@ -18,25 +20,23 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   coupons, custom domain `https://snowcones.nickweseman.com` attached (public, no Cloudflare
   Access), and added to the maker-checker watch list (`C:\Users\nickw\makerchecker\config.json`)
   with all 5 labels (`needs-maker`, `needs-checker`, `needs-nick`, `approved`, `fast-lane`).
-- **Tests:** `npm test` **32/32** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
+- **Tests:** `npm test` **39/39** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
   `tests/coupons.test.ts` 3, `tests/halfAndHalf.test.ts` 5, `tests/api.test.ts` 4,
-  `tests/features.test.ts` 4, `tests/bugfixes.test.ts` 8). `npm run typecheck` (covering `src`, `functions`, `tests`) and
-  `npm run build` pass.
-- **Browser-verified** in the agent's built-in Chromium (`npx vite preview --host 127.0.0.1 --port
-  4173`, zero JS console errors): redesigned Shop screen + Share QR code card, light/dark mode
-  toggle (QR frame stays white with black modules in dark mode), Half & Half + Checkout (`Quick &
-  Easy Checkout`, `Use Saved Card`, zero "Play"/"Pretend"/"Fake" text), Admin Portal instant PIN
-  gate (`99` rejected, `22` auto-unlocks immediately with no Unlock button click), and Admin Portal
-  dashboard (`To Make` / `Total Ordered` / `Total Sales`, order filter tabs, `Coupon Codes`, and
-  `Shop QR Code` + `Print QR Sign` at the bottom of the page). Note: the webview pane rendered at
-  ~847px CSS width despite `390×844` viewport sizing, so narrow mobile breakpoints were not
-  checked by the agent.
-- **Latest app code is live (`ef324f1`):** the bug-fix pass (`f1475e1`) and required Customer Name
-  (`ef324f1`). Checked locally with `npx wrangler@4 pages dev dist` (real Functions + local D1) in
-  the built-in Chromium: lost order response + retry leaves one order, Mark Made survives an
-  overlapping slow poll, a coupon created mid-checkout applies, card numbers come back masked, a
-  blank name sends no order. Checked live, read-only: `/` 200, `/api/health` ok, new bundle served,
-  all 4 existing orders returned masked cards (at `f1475e1`). No live test order was placed.
+  `tests/features.test.ts` 4, `tests/bugfixes.test.ts` 8, `tests/pupCupAndAlerts.test.ts` 7).
+  `npm run typecheck` (covering `src`, `functions`, `tests`) and `npm run build` pass.
+- **Latest changes (2026-12-31):** Added **$1 Pup Cup** as a 3rd tab next to `1 Flavor` and
+  `1/2 & 1/2` (custom `PupCupArt` SVG, no flavor picker, tracked in Admin prep counts, capped at $1
+  under coupons), removed the second-line flavor tagline/description copy from the hero stage and
+  flavor buttons, and added a top-of-window Admin Portal new-order popup alert (with `View` and
+  dismiss buttons, plus a Web Audio 3-note chime and `Sound On` / `Muted` toggle).
+- **Verification (2026-12-31):** All 39 unit tests, `npm run typecheck`, `npm run build`, and a
+  local `npx wrangler@4 pages dev dist` API round-trip (`POST → GET → DELETE` with Pup Cup + Grape
+  against local D1) passed. **Not browser-verified in this session:** the agent's Chromium browser
+  connector failed (`DevToolsActivePort` missing). Live Edge/iPhone UI layout (3-tab switcher, Pup
+  Cup artwork, top alert banner, and Web Audio chime playback) awaits Nick's check after deploy.
+- **Previous browser verification (2026-12-30, at `f1475e1`/`ef324f1`):** Core storefront, dark
+  mode, checkout, Admin PIN gate, and bug-fix behaviors were verified in headless Chromium against
+  `wrangler@4 pages dev dist`. Real-device and print checks were closed by Nick 2026-12-30.
 - **Test-only coverage:** starting up with browser storage blocked was not tried in a browser.
 - **Accepted:** `/api/orders` and `/api/coupons` have no server-side auth. Code `22` only gates the
   screen, so anyone who calls the API can read customer names or change/delete orders and coupons.
@@ -45,21 +45,15 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   name (stored as `Guest`), e.g. from a phone with an old page open.
 - **Accepted:** orders placed before `f1475e1` may still hold the full typed card number in the D1
   `card_display` column. The API masks it on read; deleting those orders removes it.
-- **Live write round-trip** last run at `07374bc` on `https://snowcones.nickweseman.com`: `/` returns HTTP 200
-  (`Cache-Control: no-cache`, no Cloudflare Access, no Web Analytics beacon), `/api/health` returns
-  `{"ok":true,"db":"ok"}`, and full `POST → GET → PATCH → DELETE` round-trips for `/api/orders`
-  (including half & half) and `/api/coupons` succeed against D1 (`noahs-snowcones-db`, UUID
-  `edde56b2-d223-487c-82b1-cc96b7a2ebb6`) and were cleaned up.
-- **Real-device and print checks:** closed by Nick 2026-12-30 ("all fine"); no per-device details given.
 - **Deploy path:** Push to `master` = auto-deploy on Cloudflare Pages (`noahs-snowcones`,
   `npm run build` → `dist`) to `https://snowcones.nickweseman.com`. Rollback via Cloudflare Pages
   deployments or `git revert` on `master`.
 
 ## Where work picks up next
 
-Nothing is actively in progress. Brainstormed 5 New Year's Eve party promo ideas on 2026-12-31 in
-`docs/nye-2026-ideas.md` (unapproved, no code written); wait for Nick to pick any or send the next
-request.
+Waiting for Nick to verify the 2026-12-31 live deploy on `https://snowcones.nickweseman.com` (Pup
+Cup $1 tab & art, removed flavor description lines, and Admin Portal top-of-window new-order popup +
+chime on Edge/iPhone). Brainstormed NYE promo ideas remain in `docs/nye-2026-ideas.md` (unapproved).
 
 ## Layout
 
@@ -69,35 +63,44 @@ request.
 - `vite.config.ts`: React plugin; injects `__BUILD_SHA__` from `CF_PAGES_COMMIT_SHA`, else
   `git rev-parse --short HEAD`, else `local`. Vitest config (`tests/**/*.test.ts`, node env).
 - `src/flavors.ts`: Single source of truth for `SNOWCONE_PRICE` (2), `HALF_AND_HALF_PRICE` (2.5),
-  and `FLAVORS` (id, name, tagline, colors). Change flavors/prices here.
+  `PUP_CUP_PRICE` (1), `PUP_CUP` (`id: 'pup-cup'`), `FLAVORS` (5 snowcone flavors), and
+  `ALL_PREP_ITEMS` (`FLAVORS` + `PUP_CUP`). Change products/flavors/prices here.
 - `src/cart.ts`: Pure cart math. `CartItem` = `{ key, flavorId, secondFlavorId?, quantity }`; `key`
-  is the flavor id, or the two ids sorted and joined with `+`, so the same pair merges either order.
-  `getItemUnitPrice(item, override?)` returns $2 or $2.50, or the coupon override.
-  `getCartTotal(cart, override?)`, `formatPrice` (`$2`, `$2.50`), `formatItemLabel`, and legacy
-  `createFakeOrder` (not used by the UI) also live here.
+  is the flavor/product id, or the two flavor ids sorted and joined with `+`, so the same pair
+  merges either order (Pup Cup never takes a second flavor). `getItemUnitPrice(item, override?)`
+  returns $2, $2.50, or $1 (Pup Cup), or the coupon override (Pup Cup capped at $1).
+  `getCartTotal(cart, override?)`, `formatPrice` (`$1`, `$2`, `$2.50`), `formatItemLabel`, and
+  legacy `createFakeOrder` (not used by the UI) also live here.
 - `src/coupons.ts`: `Coupon` = `{ code, pricePerSnowcone }`; codes are trimmed and uppercased.
   `localStorage` key `noahs_snowcones_coupons_v1`; `upsertCoupon`, `deleteCoupon`, `findCoupon`,
   `roundMoney`.
 - `src/orders.ts`: `buildOrder(cart, customerName, card, { coupon? })` → `StoredOrder` (line items
   carry `secondFlavorId/secondFlavorName` for half & half; `couponCode` if used). `localStorage`
-  key `noahs_snowcones_orders_v1`. `getPrepSummary` splits half & half 0.5/0.5 per flavor;
-  `toggleOrderStatus`, `deleteOrder`, `formatOrderTime`.
+  key `noahs_snowcones_orders_v1`. `getPrepSummary` tracks all 5 flavors (splitting half & half
+  0.5/0.5) plus Pup Cup; `toggleOrderStatus`, `deleteOrder`, `formatOrderTime`.
+- `src/orderAlerts.ts`: Pure new-order detection (`detectNewPendingOrders`, `mergeAlertOrders`,
+  `formatOrderItemsShort`), persisted Admin chime preference (`noahs_snowcones_admin_sound_v1`),
+  and Web Audio 3-note chime (`primeOrderChime`, `playNewOrderChime`).
 - `src/adminAuth.ts`: Admin Portal access code (`ADMIN_ACCESS_CODE = '22'`, `ADMIN_CODE_LENGTH`,
   `isValidAdminCode`, `sanitizeAdminCodeInput`).
 - `src/theme.ts`: Light/dark theme persistence (`noahs_snowcones_theme_v1`) with system preference
   fallback.
 - `src/components/Icons.tsx`: Crisp inline SVG UI icons (sun/moon, bag, lock, check, refresh,
-  printer, trash, arrows, credit card, backspace, close).
+  printer, trash, arrows, credit card, backspace, close, bell, volume on/off).
 - `src/components/ShopQrCode.tsx`: Offline vector SVG QR code generator (via `qrcode` matrix) for
   `https://snowcones.nickweseman.com`, always rendered black-on-white with a 4-module quiet zone.
+- `src/components/PupCupArt.tsx`: Custom SVG Pup Cup artwork (cup with paw print, fluffy swirl, and
+  dog biscuit).
 - `src/components/SnowconeArt.tsx`: SVG snowcone; optional `secondFlavor` draws a left/right split
-  dome (clip paths with `useId` for unique ids).
+  dome (clip paths with `useId` for unique ids), and delegates `pup-cup` to `PupCupArt`.
 - `src/components/FallingSnowcones.tsx`: Holiday falling baby snowcones overlay (15 small SVG cones
   cycling through single and half & half flavors, `pointer-events: none`, `z-index: 0` behind page
   content, 2D CSS fall + sway without `will-change` for iOS WKWebView stability, hidden for
   `prefers-reduced-motion` and print).
 - `tests/bugfixes.test.ts` covers masking, required name, quantity cap, order dates, sync guard, and
   blocked storage.
+- `tests/pupCupAndAlerts.test.ts` covers Pup Cup pricing/cart/prep counts and Admin new-order alert
+  detection, merging, formatting, and chime mute persistence.
 - `wrangler.jsonc`: Cloudflare Pages config declaring D1 binding `DB` (`noahs-snowcones-db`).
 - `migrations/0001_init.sql`: D1 schema for `orders` and `coupons`.
 - `functions/api/_db.ts`, `health.ts`, `orders.ts`, `orders/[id].ts`, `coupons.ts`,
@@ -132,7 +135,11 @@ request.
   "pretend" anywhere in the customer-facing UI (use "Use Saved Card" for autofill and "Total Sales"
   in Admin Portal).
 - Admin Portal requires code `22` to unlock and re-locks when returning to the Shop.
-- Prices: $2 single, $2.50 half & half; a coupon overrides every cone's price (including $0).
+- Prices: $2 single, $2.50 half & half, $1 Pup Cup; a coupon overrides every snowcone's price
+  (including $0) and applies to Pup Cup without raising it above $1.
+- Never display second-line flavor description/tagline text in the Shop UI (show flavor names only).
+- Admin Portal alerts at the top of the window when new pending orders arrive while unlocked (no
+  false alert on initial unlock), with a muteable gentle chime.
 - Never store or return a full typed card number; `maskCardDisplay` keeps the last 4 digits (client,
   API write, and API read for older rows).
 - A retried order must re-send the same order id; `POST /api/orders` updates on a repeated id.
@@ -214,3 +221,6 @@ request.
   never limited to today); Clear All disarms after 5s; theme follows the system until toggled; app
   starts when browser storage is blocked.
 - 2026-12-30 `ef324f1`: Customer Name required at checkout (inline message, field focused).
+- 2026-12-31: Added $1 Pup Cup product (3rd tab with custom `PupCupArt` SVG, no flavor picker,
+  tracked in Admin prep counts), removed second-line flavor taglines from the Shop UI, and added
+  top-of-window Admin Portal new-order popup alerts with a Web Audio chime and mute toggle.
