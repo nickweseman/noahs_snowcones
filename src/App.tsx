@@ -1,20 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   addToCart,
-  createFakeOrder,
   formatPrice,
   getCartTotal,
   getItemCount,
   removeFromCart,
   updateQuantity,
   type CartItem,
-  type CompletedOrder,
   type FakeCardDetails,
 } from './cart';
 import { SnowconeArt } from './components/SnowconeArt';
 import { FLAVORS, SNOWCONE_PRICE, getFlavorById } from './flavors';
+import {
+  buildOrder,
+  deleteOrder,
+  formatOrderTime,
+  getPrepSummary,
+  loadOrders,
+  saveOrders,
+  toggleOrderStatus,
+  type StoredOrder,
+} from './orders';
 
-type Screen = 'shop' | 'checkout' | 'done';
+type Screen = 'shop' | 'checkout' | 'done' | 'admin';
 
 const EMPTY_CARD: FakeCardDetails = {
   cardName: '',
@@ -28,13 +36,21 @@ export function App() {
   const [selectedFlavorId, setSelectedFlavorId] = useState<string>(FLAVORS[0].id);
   const [qty, setQty] = useState<number>(1);
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [customerName, setCustomerName] = useState<string>('');
   const [card, setCard] = useState<FakeCardDetails>(EMPTY_CARD);
-  const [completedOrder, setCompletedOrder] = useState<CompletedOrder | null>(null);
+  const [orders, setOrders] = useState<StoredOrder[]>(() => loadOrders());
+  const [completedOrder, setCompletedOrder] = useState<StoredOrder | null>(null);
   const [justAdded, setJustAdded] = useState<string | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState<boolean>(false);
+
+  useEffect(() => {
+    saveOrders(orders);
+  }, [orders]);
 
   const selectedFlavor = getFlavorById(selectedFlavorId);
   const itemCount = getItemCount(cart);
   const total = getCartTotal(cart);
+  const prepSummary = getPrepSummary(orders);
 
   function handleAddToCart() {
     setCart((prev) => addToCart(prev, selectedFlavor.id, qty));
@@ -45,7 +61,7 @@ export function App() {
 
   function handleFillPlayCard() {
     setCard({
-      cardName: 'Noah',
+      cardName: customerName.trim() || 'Noah',
       cardNumber: '1234 5678 9012 3456',
       expiry: '12/99',
       cvv: '123',
@@ -54,9 +70,11 @@ export function App() {
 
   function handleCheckoutSubmit(event: React.FormEvent) {
     event.preventDefault();
-    const order = createFakeOrder(cart, card);
+    const order = buildOrder(cart, customerName, card);
+    setOrders((prev) => [order, ...prev]);
     setCompletedOrder(order);
     setCart([]);
+    setCustomerName('');
     setCard(EMPTY_CARD);
     setScreen('done');
   }
@@ -68,6 +86,20 @@ export function App() {
     setScreen('shop');
   }
 
+  function handleClearAllOrders() {
+    if (!confirmClearAll) {
+      setConfirmClearAll(true);
+      return;
+    }
+    setOrders([]);
+    setConfirmClearAll(false);
+  }
+
+  const sortedOrders = [...orders].sort((a, b) => {
+    if (a.status !== b.status) return a.status === 'pending' ? -1 : 1;
+    return b.createdAt.localeCompare(a.createdAt);
+  });
+
   return (
     <div className="page">
       <header className="header">
@@ -75,7 +107,10 @@ export function App() {
           <button
             type="button"
             className="brand-button"
-            onClick={() => setScreen('shop')}
+            onClick={() => {
+              setConfirmClearAll(false);
+              setScreen('shop');
+            }}
             aria-label="Noah's Snowcones Home"
           >
             <SnowconeArt flavor={selectedFlavor} size={46} />
@@ -85,15 +120,33 @@ export function App() {
             </div>
           </button>
 
-          {screen === 'shop' && itemCount > 0 && (
+          <div className="header-actions">
+            {screen === 'shop' && itemCount > 0 && (
+              <button
+                type="button"
+                className="cart-pill-btn"
+                onClick={() => setScreen('checkout')}
+              >
+                Cart: {itemCount} ({formatPrice(total)})
+              </button>
+            )}
+
             <button
               type="button"
-              className="cart-pill-btn"
-              onClick={() => setScreen('checkout')}
+              className={`admin-nav-btn ${screen === 'admin' ? 'active' : ''}`}
+              onClick={() => {
+                setConfirmClearAll(false);
+                setScreen(screen === 'admin' ? 'shop' : 'admin');
+              }}
             >
-              Cart: {itemCount} ({formatPrice(total)})
+              {screen === 'admin' ? '← Shop' : 'Admin Portal'}
+              {screen !== 'admin' && prepSummary.pendingOrders > 0 && (
+                <span className="admin-badge" aria-label={`${prepSummary.pendingOrders} pending orders`}>
+                  {prepSummary.pendingOrders}
+                </span>
+              )}
             </button>
-          )}
+          </div>
         </div>
       </header>
 
@@ -268,6 +321,19 @@ export function App() {
             </div>
 
             <form className="checkout-form" onSubmit={handleCheckoutSubmit} noValidate>
+              <label className="field customer-field">
+                <span>Customer Name</span>
+                <input
+                  type="text"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Who is this order for?"
+                  autoComplete="off"
+                />
+              </label>
+
+              <div className="form-divider" />
+
               <div className="form-header-row">
                 <h2>Fake Credit Card</h2>
                 <button
@@ -280,7 +346,7 @@ export function App() {
               </div>
 
               <label className="field">
-                <span>Your Name</span>
+                <span>Name on Card</span>
                 <input
                   type="text"
                   value={card.cardName}
@@ -347,7 +413,7 @@ export function App() {
           <section className="card done-card" aria-label="Order complete">
             <div className="done-art">
               <SnowconeArt
-                flavor={completedOrder.items[0]?.flavor ?? FLAVORS[0]}
+                flavor={getFlavorById(completedOrder.items[0]?.flavorId ?? FLAVORS[0].id)}
                 size={140}
                 className="cone-bounce"
               />
@@ -361,9 +427,9 @@ export function App() {
 
             <ul className="receipt-list">
               {completedOrder.items.map((item) => (
-                <li key={item.flavor.id} className="receipt-item">
+                <li key={item.flavorId} className="receipt-item">
                   <span>
-                    {item.quantity} × {item.flavor.name} Snowcone
+                    {item.quantity} × {item.flavorName} Snowcone
                   </span>
                   <strong>{formatPrice(item.subtotal)}</strong>
                 </li>
@@ -380,6 +446,145 @@ export function App() {
               Order More Snowcones!
             </button>
           </section>
+        )}
+
+        {screen === 'admin' && (
+          <>
+            <section className="card admin-summary-card" aria-label="Today's snowcone prep summary">
+              <div className="admin-header-row">
+                <div>
+                  <h2 className="admin-title">Admin Portal</h2>
+                  <p className="admin-subtitle">What to make for the day</p>
+                </div>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={() => setScreen('shop')}
+                >
+                  ← Back to Shop
+                </button>
+              </div>
+
+              <div className="stats-grid">
+                <div className="stat-box stat-todo">
+                  <span className="stat-value">{prepSummary.pendingCones}</span>
+                  <span className="stat-label">Snowcones to Make</span>
+                </div>
+                <div className="stat-box stat-total">
+                  <span className="stat-value">{prepSummary.totalCones}</span>
+                  <span className="stat-label">Total Ordered</span>
+                </div>
+                <div className="stat-box stat-money">
+                  <span className="stat-value">{formatPrice(prepSummary.totalDollars)}</span>
+                  <span className="stat-label">Play Money</span>
+                </div>
+              </div>
+
+              <h3 className="step-heading">Snowcones Needed by Flavor</h3>
+              <div className="prep-flavor-grid">
+                {FLAVORS.map((flavor) => {
+                  const toMake = prepSummary.pendingByFlavor[flavor.id] ?? 0;
+                  const totalFlavor = prepSummary.totalByFlavor[flavor.id] ?? 0;
+                  return (
+                    <div
+                      key={flavor.id}
+                      className={`prep-flavor-card ${toMake > 0 ? 'has-pending' : ''}`}
+                      style={{ borderColor: flavor.primaryColor }}
+                    >
+                      <SnowconeArt flavor={flavor} size={46} />
+                      <div className="prep-flavor-info">
+                        <div className="prep-flavor-name">{flavor.name}</div>
+                        <div className="prep-flavor-count">
+                          <strong>{toMake}</strong> to make
+                        </div>
+                        <div className="prep-flavor-day">{totalFlavor} total today</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="card admin-orders-card" aria-label="All orders">
+              <div className="cart-header">
+                <h3>All Orders ({prepSummary.totalOrders})</h3>
+                {orders.length > 0 && (
+                  <button
+                    type="button"
+                    className={`clear-all-btn ${confirmClearAll ? 'confirming' : ''}`}
+                    onClick={handleClearAllOrders}
+                  >
+                    {confirmClearAll ? 'Tap Again to Clear All' : 'Clear All'}
+                  </button>
+                )}
+              </div>
+
+              {sortedOrders.length === 0 ? (
+                <p className="empty-cart">
+                  No orders yet! Place a pretend order in the shop and it will show up here.
+                </p>
+              ) : (
+                <ul className="order-list">
+                  {sortedOrders.map((order) => {
+                    const isDone = order.status === 'done';
+                    return (
+                      <li
+                        key={order.id}
+                        className={`order-card ${isDone ? 'order-done' : 'order-pending'}`}
+                      >
+                        <div className="order-card-top">
+                          <div>
+                            <div className="order-customer">{order.customerName}</div>
+                            <div className="order-meta">
+                              #{order.orderNumber}
+                              {order.createdAt ? ` · ${formatOrderTime(order.createdAt)}` : ''}
+                              {' · '}
+                              <strong>{formatPrice(order.totalDollars)}</strong>
+                            </div>
+                          </div>
+                          <span className={`status-pill ${isDone ? 'done' : 'pending'}`}>
+                            {isDone ? 'Made ✓' : 'To Make'}
+                          </span>
+                        </div>
+
+                        <ul className="order-items-list">
+                          {order.items.map((item) => {
+                            const flavor = getFlavorById(item.flavorId);
+                            return (
+                              <li key={item.flavorId} className="order-item-chip">
+                                <SnowconeArt flavor={flavor} size={28} />
+                                <span>
+                                  <strong>{item.quantity} ×</strong> {item.flavorName}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+
+                        <div className="order-card-actions">
+                          <button
+                            type="button"
+                            className={isDone ? 'secondary-btn toggle-btn' : 'primary-btn toggle-btn'}
+                            onClick={() => setOrders((prev) => toggleOrderStatus(prev, order.id))}
+                          >
+                            {isDone ? 'Mark To Make' : 'Mark Made ✓'}
+                          </button>
+                          <button
+                            type="button"
+                            className="remove-btn"
+                            onClick={() => setOrders((prev) => deleteOrder(prev, order.id))}
+                            aria-label={`Delete order ${order.orderNumber}`}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          </>
         )}
       </main>
 

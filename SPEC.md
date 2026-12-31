@@ -14,8 +14,13 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
   3. Lemon Lime
   4. `????` (placeholder mystery flavor to be updated later in `src/flavors.ts`)
 - **Cart:** Simple add/increment/decrement/remove with clear `$2 × qty` and total math.
-- **Pretend Checkout:** Kid-friendly fake credit card form with **zero validation** (any text or
-  blank fields succeed) plus an optional one-tap "Use Play Card" autofill button.
+- **Pretend Checkout:** Dedicated **Customer Name** field plus a kid-friendly fake credit card form
+  with **zero validation** (any text or blank fields succeed) and an optional one-tap "Use Play
+  Card" autofill button.
+- **Admin Portal:** Accessible via an **Admin Portal** button on the same URL. Shows all placed
+  orders (persisted in browser `localStorage`), a per-flavor "Snowcones to Make" prep summary for
+  the day, total play money, one-tap **Mark Made ✓** toggles, individual order delete, and two-tap
+  **Clear All**.
 - **Confirmation:** Friendly celebration screen with pretend order number, item summary, and a
   button to start a new order.
 - **Build marker:** Non-printing footer `Build <7-char sha>`.
