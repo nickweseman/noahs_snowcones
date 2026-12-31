@@ -21,7 +21,7 @@ body {
   margin: 0;
   font-family: ui-rounded, 'Segoe UI Rounded', 'SF Pro Rounded', 'Trebuchet MS', system-ui,
     -apple-system, sans-serif;
-  background: radial-gradient(circle at top, #fff7ed 0%, var(--bg) 55%, #fef9c3 100%);
+  background: linear-gradient(180deg, #dbeafe 0%, #eff6ff 38%, #f0fdf4 76%, #fef2f2 100%);
   color: var(--ink);
   min-height: 100vh;
 }
@@ -42,9 +42,17 @@ button {
 }
 
 .header {
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(8px);
-  border-bottom: 3px solid #fde68a;
+  border-bottom: 4px solid transparent;
+  border-image: repeating-linear-gradient(
+      135deg,
+      #ef4444 0 12px,
+      #ffffff 12px 22px,
+      #16a34a 22px 34px,
+      #ffffff 34px 44px
+    )
+    1;
   position: sticky;
   top: 0;
   z-index: 10;
@@ -83,8 +91,8 @@ button {
 .price-pill {
   display: inline-block;
   margin-top: 4px;
-  background: #fde047;
-  color: #713f12;
+  background: #dc2626;
+  color: #ffffff;
   font-weight: 800;
   font-size: 0.85rem;
   padding: 2px 10px;
@@ -169,7 +177,7 @@ button {
   border-radius: var(--radius);
   padding: 22px;
   box-shadow: var(--shadow);
-  border: 2px solid #fef08a;
+  border: 2px solid #bae6fd;
 }
 
 .cone-stage {
@@ -1124,15 +1132,62 @@ button {
   font-weight: 800;
 }
 
+.snowcone-sky {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 5;
+}
+
+.falling-cone {
+  position: absolute;
+  top: -48px;
+  will-change: transform;
+  animation: snowcone-fall var(--fall-duration, 12s) linear var(--fall-delay, 0s) infinite;
+}
+
+.falling-cone-sway {
+  will-change: transform;
+  animation: snowcone-sway var(--sway-duration, 4s) ease-in-out infinite alternate;
+}
+
+@keyframes snowcone-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+  }
+  100% {
+    transform: translate3d(0, 112vh, 0);
+  }
+}
+
+@keyframes snowcone-sway {
+  0% {
+    transform: translate3d(-12px, 0, 0) rotate(-14deg);
+  }
+  100% {
+    transform: translate3d(12px, 0, 0) rotate(14deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowcone-sky {
+    display: none;
+  }
+}
+
 .build-footer {
   text-align: center;
   padding: 10px 16px 18px;
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: #64748b;
+  position: relative;
+  z-index: 1;
 }
 
 @media print {
-  .build-footer {
+  .build-footer,
+  .snowcone-sky {
     display: none;
   }
 }

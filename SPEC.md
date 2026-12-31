@@ -64,3 +64,5 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
 - 2026-12-30: Orders and coupons stored in `localStorage` (single-device). A shared backend
   (Pages Function + KV/D1) was offered but not requested.
 - 2026-12-30: Mobile target is iPhone (not iPad); overrides the global iPad default.
+- 2026-12-30: Holiday winter theme with baby snowcones falling gently from the sky like snow
+  (`pointer-events: none`, respects `prefers-reduced-motion`).

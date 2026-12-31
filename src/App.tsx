@@ -11,6 +11,7 @@ import {
   type CartItem,
   type FakeCardDetails,
 } from './cart';
+import { FallingSnowcones } from './components/FallingSnowcones';
 import { SnowconeArt } from './components/SnowconeArt';
 import {
   deleteCoupon,
@@ -204,6 +205,7 @@ export function App() {
 
   return (
     <div className="page">
+      <FallingSnowcones />
       <header className="header">
         <div className="header-inner">
           <button

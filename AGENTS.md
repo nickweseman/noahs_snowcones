@@ -58,6 +58,9 @@ all orders, and a coupon manager. Static React + Vite + TypeScript app meant for
   `toggleOrderStatus`, `deleteOrder`, `formatOrderTime`.
 - `src/components/SnowconeArt.tsx`: SVG snowcone; optional `secondFlavor` draws a left/right split
   dome (clip paths with `useId` for unique ids).
+- `src/components/FallingSnowcones.tsx`: Holiday falling baby snowcones overlay (15 small SVG cones
+  cycling through single and half & half flavors, `pointer-events: none`, pure CSS fall + sway,
+  hidden for `prefers-reduced-motion` and print).
 - `src/App.tsx`: The whole UI in one component, with screens `shop | checkout | done | admin`:
   - Shop: mode toggle, flavor pickers, quantity, cart.
   - Checkout: coupon box, Customer Name, fake card form.
@@ -106,6 +109,8 @@ all orders, and a coupon manager. Static React + Vite + TypeScript app meant for
 - 2026-12-30 `ff64c43`: iPhone-sized (`390×844`) layout polish (fix Checkout coupon row
   overflow, clean header wrapping, `touch-action: manipulation` on buttons); Chromium-verified
   half & half and iPhone layout; updated spec/docs mobile target to iPhone.
-- 2026-12-30 (this commit): Connected public GitHub repo `nickweseman/noahs_snowcones`,
+- 2026-12-30 `01ba5b6`: Connected public GitHub repo `nickweseman/noahs_snowcones`,
   Cloudflare Pages (`noahs-snowcones`, `https://snowcones.nickweseman.com`), and maker-checker
   watch list + labels.
+- 2026-12-30 (this commit): Holiday winter theme (snowy sky gradient, candy-cane header ribbon,
+  festive red price pill) and falling baby snowcones (`FallingSnowcones.tsx`).
