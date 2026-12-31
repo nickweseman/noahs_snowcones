@@ -10,6 +10,14 @@ import {
   type FakeCardDetails,
 } from './cart';
 import { SnowconeArt } from './components/SnowconeArt';
+import {
+  deleteCoupon,
+  findCoupon,
+  loadCoupons,
+  saveCoupons,
+  upsertCoupon,
+  type Coupon,
+} from './coupons';
 import { FLAVORS, SNOWCONE_PRICE, getFlavorById } from './flavors';
 import {
   buildOrder,
@@ -31,6 +39,12 @@ const EMPTY_CARD: FakeCardDetails = {
   cvv: '',
 };
 
+function formatCouponPriceLabel(pricePerSnowcone: number): string {
+  return pricePerSnowcone === 0
+    ? 'FREE ($0 each)'
+    : `${formatPrice(pricePerSnowcone)} each`;
+}
+
 export function App() {
   const [screen, setScreen] = useState<Screen>('shop');
   const [selectedFlavorId, setSelectedFlavorId] = useState<string>(FLAVORS[0].id);
@@ -39,6 +53,12 @@ export function App() {
   const [customerName, setCustomerName] = useState<string>('');
   const [card, setCard] = useState<FakeCardDetails>(EMPTY_CARD);
   const [orders, setOrders] = useState<StoredOrder[]>(() => loadOrders());
+  const [coupons, setCoupons] = useState<Coupon[]>(() => loadCoupons());
+  const [couponInput, setCouponInput] = useState<string>('');
+  const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(null);
+  const [couponMessage, setCouponMessage] = useState<string | null>(null);
+  const [newCouponCode, setNewCouponCode] = useState<string>('');
+  const [newCouponPrice, setNewCouponPrice] = useState<string>('0');
   const [completedOrder, setCompletedOrder] = useState<StoredOrder | null>(null);
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState<boolean>(false);
@@ -47,9 +67,16 @@ export function App() {
     saveOrders(orders);
   }, [orders]);
 
+  useEffect(() => {
+    saveCoupons(coupons);
+  }, [coupons]);
+
   const selectedFlavor = getFlavorById(selectedFlavorId);
   const itemCount = getItemCount(cart);
-  const total = getCartTotal(cart);
+  const regularTotal = getCartTotal(cart, SNOWCONE_PRICE);
+  const activeCoupon = appliedCouponCode ? findCoupon(coupons, appliedCouponCode) ?? null : null;
+  const effectiveUnitPrice = activeCoupon ? activeCoupon.pricePerSnowcone : SNOWCONE_PRICE;
+  const total = getCartTotal(cart, effectiveUnitPrice);
   const prepSummary = getPrepSummary(orders);
 
   function handleAddToCart() {
@@ -57,6 +84,41 @@ export function App() {
     setJustAdded(`${qty} ${selectedFlavor.name}`);
     setQty(1);
     window.setTimeout(() => setJustAdded(null), 1600);
+  }
+
+  function handleApplyCoupon() {
+    const trimmed = couponInput.trim();
+    if (!trimmed) {
+      setAppliedCouponCode(null);
+      setCouponMessage(null);
+      return;
+    }
+    const match = findCoupon(coupons, trimmed);
+    if (!match) {
+      setAppliedCouponCode(null);
+      setCouponMessage(`No coupon found for "${trimmed.toUpperCase()}".`);
+      return;
+    }
+    setAppliedCouponCode(match.code);
+    setCouponInput(match.code);
+    setCouponMessage(null);
+  }
+
+  function handleRemoveCoupon() {
+    setAppliedCouponCode(null);
+    setCouponInput('');
+    setCouponMessage(null);
+  }
+
+  function handleSaveCoupon(event: React.FormEvent) {
+    event.preventDefault();
+    const parsedPrice = Number.parseFloat(newCouponPrice);
+    if (!newCouponCode.trim() || !Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      return;
+    }
+    setCoupons((prev) => upsertCoupon(prev, newCouponCode, parsedPrice));
+    setNewCouponCode('');
+    setNewCouponPrice('0');
   }
 
   function handleFillPlayCard() {
@@ -70,12 +132,15 @@ export function App() {
 
   function handleCheckoutSubmit(event: React.FormEvent) {
     event.preventDefault();
-    const order = buildOrder(cart, customerName, card);
+    const order = buildOrder(cart, customerName, card, { coupon: activeCoupon });
     setOrders((prev) => [order, ...prev]);
     setCompletedOrder(order);
     setCart([]);
     setCustomerName('');
     setCard(EMPTY_CARD);
+    setAppliedCouponCode(null);
+    setCouponInput('');
+    setCouponMessage(null);
     setScreen('done');
   }
 
@@ -127,7 +192,7 @@ export function App() {
                 className="cart-pill-btn"
                 onClick={() => setScreen('checkout')}
               >
-                Cart: {itemCount} ({formatPrice(total)})
+                Cart: {itemCount} ({formatPrice(regularTotal)})
               </button>
             )}
 
@@ -291,7 +356,7 @@ export function App() {
                   <div className="cart-footer">
                     <div className="cart-total">
                       <span>Total:</span>
-                      <strong>{formatPrice(total)}</strong>
+                      <strong>{formatPrice(regularTotal)}</strong>
                     </div>
                     <button
                       type="button"
@@ -317,7 +382,63 @@ export function App() {
               <span>
                 {itemCount} {itemCount === 1 ? 'Snowcone' : 'Snowcones'}
               </span>
-              <strong>Total: {formatPrice(total)}</strong>
+              <span className="summary-price-wrap">
+                {activeCoupon && total !== regularTotal && (
+                  <span className="strike-price">{formatPrice(regularTotal)}</span>
+                )}
+                <strong>
+                  Total: {total === 0 ? 'FREE ($0)' : formatPrice(total)}
+                </strong>
+              </span>
+            </div>
+
+            <div className="coupon-box">
+              <div className="coupon-row">
+                <label className="sr-only" htmlFor="checkout-coupon">
+                  Coupon Code
+                </label>
+                <input
+                  id="checkout-coupon"
+                  type="text"
+                  className="coupon-input"
+                  value={couponInput}
+                  onChange={(e) => {
+                    setCouponInput(e.target.value);
+                    if (couponMessage) setCouponMessage(null);
+                  }}
+                  placeholder="Have a coupon code?"
+                  autoComplete="off"
+                />
+                <button
+                  type="button"
+                  className="secondary-btn apply-coupon-btn"
+                  onClick={handleApplyCoupon}
+                >
+                  Apply
+                </button>
+              </div>
+
+              {activeCoupon && (
+                <div className="coupon-applied" role="status">
+                  <span>
+                    Coupon <strong>{activeCoupon.code}</strong> applied —{' '}
+                    {formatCouponPriceLabel(activeCoupon.pricePerSnowcone)}!
+                  </span>
+                  <button
+                    type="button"
+                    className="coupon-remove-btn"
+                    onClick={handleRemoveCoupon}
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+
+              {couponMessage && (
+                <div className="coupon-error" role="status">
+                  {couponMessage}
+                </div>
+              )}
             </div>
 
             <form className="checkout-form" onSubmit={handleCheckoutSubmit} noValidate>
@@ -402,7 +523,7 @@ export function App() {
                   ← Back
                 </button>
                 <button type="submit" className="primary-btn pay-btn">
-                  Pay {formatPrice(total)}!
+                  {total === 0 ? 'Place Free Order!' : `Pay ${formatPrice(total)}!`}
                 </button>
               </div>
             </form>
@@ -425,6 +546,12 @@ export function App() {
             </p>
             <div className="order-badge">Order #{completedOrder.orderNumber}</div>
 
+            {completedOrder.couponCode && (
+              <div className="receipt-coupon-pill">
+                Coupon Used: <strong>{completedOrder.couponCode}</strong>
+              </div>
+            )}
+
             <ul className="receipt-list">
               {completedOrder.items.map((item) => (
                 <li key={item.flavorId} className="receipt-item">
@@ -436,7 +563,11 @@ export function App() {
               ))}
               <li className="receipt-total">
                 <span>Total Paid (Pretend!)</span>
-                <strong>{formatPrice(completedOrder.totalDollars)}</strong>
+                <strong>
+                  {completedOrder.totalDollars === 0
+                    ? 'FREE ($0)'
+                    : formatPrice(completedOrder.totalDollars)}
+                </strong>
               </li>
             </ul>
 
@@ -505,6 +636,95 @@ export function App() {
               </div>
             </section>
 
+            <section className="card admin-coupons-card" aria-label="Coupon codes">
+              <div className="cart-header">
+                <h3>Coupon Codes</h3>
+                <span className="cart-count">Override snowcone price</span>
+              </div>
+
+              <form className="coupon-admin-form" onSubmit={handleSaveCoupon}>
+                <div className="coupon-admin-inputs">
+                  <label className="field">
+                    <span>Code</span>
+                    <input
+                      type="text"
+                      value={newCouponCode}
+                      onChange={(e) => setNewCouponCode(e.target.value)}
+                      placeholder="FREE"
+                      autoComplete="off"
+                    />
+                  </label>
+
+                  <label className="field">
+                    <span>Price Each ($)</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.25"
+                      value={newCouponPrice}
+                      onChange={(e) => setNewCouponPrice(e.target.value)}
+                      placeholder="0"
+                    />
+                  </label>
+                </div>
+
+                <div className="coupon-presets-row">
+                  <button
+                    type="button"
+                    className="preset-chip"
+                    onClick={() => setNewCouponPrice('0')}
+                  >
+                    FREE ($0)
+                  </button>
+                  <button
+                    type="button"
+                    className="preset-chip"
+                    onClick={() => setNewCouponPrice('1')}
+                  >
+                    Half Off ($1)
+                  </button>
+                  <button
+                    type="button"
+                    className="preset-chip"
+                    onClick={() => setNewCouponPrice('0.5')}
+                  >
+                    $0.50
+                  </button>
+                  <button type="submit" className="primary-btn save-coupon-btn">
+                    Save Coupon
+                  </button>
+                </div>
+              </form>
+
+              {coupons.length === 0 ? (
+                <p className="empty-cart">
+                  No coupons yet! Add a code above (like FREE for $0) to let customers override the
+                  snowcone price.
+                </p>
+              ) : (
+                <ul className="coupon-list">
+                  {coupons.map((coupon) => (
+                    <li key={coupon.code} className="coupon-list-item">
+                      <div className="coupon-list-info">
+                        <span className="coupon-code-pill">{coupon.code}</span>
+                        <span className="coupon-price-text">
+                          {formatCouponPriceLabel(coupon.pricePerSnowcone)}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="remove-btn"
+                        onClick={() => setCoupons((prev) => deleteCoupon(prev, coupon.code))}
+                        aria-label={`Delete coupon ${coupon.code}`}
+                      >
+                        ✕
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
             <section className="card admin-orders-card" aria-label="All orders">
               <div className="cart-header">
                 <h3>All Orders ({prepSummary.totalOrders})</h3>
@@ -539,7 +759,14 @@ export function App() {
                               #{order.orderNumber}
                               {order.createdAt ? ` · ${formatOrderTime(order.createdAt)}` : ''}
                               {' · '}
-                              <strong>{formatPrice(order.totalDollars)}</strong>
+                              <strong>
+                                {order.totalDollars === 0
+                                  ? 'FREE ($0)'
+                                  : formatPrice(order.totalDollars)}
+                              </strong>
+                              {order.couponCode && (
+                                <span className="order-coupon-tag"> · Coupon: {order.couponCode}</span>
+                              )}
                             </div>
                           </div>
                           <span className={`status-pill ${isDone ? 'done' : 'pending'}`}>

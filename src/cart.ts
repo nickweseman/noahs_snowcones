@@ -56,12 +56,16 @@ export function getItemCount(cart: CartItem[]): number {
   return cart.reduce((sum, item) => sum + item.quantity, 0);
 }
 
-export function getCartTotal(cart: CartItem[]): number {
-  return getItemCount(cart) * SNOWCONE_PRICE;
+export function getCartTotal(cart: CartItem[], unitPrice = SNOWCONE_PRICE): number {
+  return Math.round(getItemCount(cart) * unitPrice * 100) / 100;
 }
 
 export function formatPrice(dollars: number): string {
-  return `$${dollars}`;
+  const rounded = Math.round(dollars * 100) / 100;
+  if (Number.isInteger(rounded)) {
+    return `$${rounded}`;
+  }
+  return `$${rounded.toFixed(2)}`;
 }
 
 export function createFakeOrder(

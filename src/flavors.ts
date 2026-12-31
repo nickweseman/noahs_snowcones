@@ -40,14 +40,13 @@ export const FLAVORS: readonly Flavor[] = [
     textColor: '#1a2e05',
   },
   {
-    id: 'mystery',
-    name: '????',
-    tagline: 'Secret flavor coming soon!',
-    primaryColor: '#ec4899',
-    secondaryColor: '#06b6d4',
-    accentColor: '#fef08a',
+    id: 'cotton-candy',
+    name: 'Cotton Candy',
+    tagline: 'Sweet pink & blue cloud!',
+    primaryColor: '#f472b6',
+    secondaryColor: '#38bdf8',
+    accentColor: '#fce7f3',
     textColor: '#ffffff',
-    isMystery: true,
   },
 ] as const;
 

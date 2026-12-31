@@ -1,5 +1,6 @@
 import { FLAVORS, SNOWCONE_PRICE, getFlavorById } from './flavors';
 import type { CartItem, FakeCardDetails } from './cart';
+import { roundMoney, type Coupon } from './coupons';
 
 export type OrderStatus = 'pending' | 'done';
 
@@ -19,6 +20,8 @@ export interface StoredOrder {
   items: OrderLineItem[];
   totalItems: number;
   totalDollars: number;
+  unitPrice?: number;
+  couponCode?: string;
   cardDisplay: string;
 }
 
@@ -39,22 +42,23 @@ export function buildOrder(
   cart: CartItem[],
   customerName: string,
   card: FakeCardDetails,
-  options?: { randomNumber?: number; now?: Date },
+  options?: { randomNumber?: number; now?: Date; coupon?: Coupon | null },
 ): StoredOrder {
   const num = options?.randomNumber ?? Math.floor(1000 + Math.random() * 9000);
   const now = options?.now ?? new Date();
+  const unitPrice = options?.coupon ? roundMoney(options.coupon.pricePerSnowcone) : SNOWCONE_PRICE;
   const items: OrderLineItem[] = cart.map((item) => {
     const flavor = getFlavorById(item.flavorId);
     return {
       flavorId: flavor.id,
       flavorName: flavor.name,
       quantity: item.quantity,
-      subtotal: item.quantity * SNOWCONE_PRICE,
+      subtotal: roundMoney(item.quantity * unitPrice),
     };
   });
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
-  const totalDollars = totalItems * SNOWCONE_PRICE;
+  const totalDollars = roundMoney(totalItems * unitPrice);
   const trimmedCustomer = customerName.trim();
   const trimmedCardName = card.cardName.trim();
   const trimmedNumber = card.cardNumber.trim();
@@ -68,6 +72,8 @@ export function buildOrder(
     items,
     totalItems,
     totalDollars,
+    unitPrice,
+    ...(options?.coupon ? { couponCode: options.coupon.code } : {}),
     cardDisplay: trimmedNumber || 'Play Card',
   };
 }
@@ -133,7 +139,7 @@ export function getPrepSummary(orders: StoredOrder[]): PrepSummary {
 
   for (const order of orders) {
     totalCones += order.totalItems;
-    totalDollars += order.totalDollars;
+    totalDollars = roundMoney(totalDollars + order.totalDollars);
     if (order.status === 'done') {
       doneOrders += 1;
     } else {

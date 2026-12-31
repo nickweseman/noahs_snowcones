@@ -12,15 +12,18 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
   1. Grape
   2. Tiger's Blood
   3. Lemon Lime
-  4. `????` (placeholder mystery flavor to be updated later in `src/flavors.ts`)
+  4. Cotton Candy
 - **Cart:** Simple add/increment/decrement/remove with clear `$2 × qty` and total math.
 - **Pretend Checkout:** Dedicated **Customer Name** field plus a kid-friendly fake credit card form
   with **zero validation** (any text or blank fields succeed) and an optional one-tap "Use Play
   Card" autofill button.
 - **Admin Portal:** Accessible via an **Admin Portal** button on the same URL. Shows all placed
   orders (persisted in browser `localStorage`), a per-flavor "Snowcones to Make" prep summary for
-  the day, total play money, one-tap **Mark Made ✓** toggles, individual order delete, and two-tap
-  **Clear All**.
+  the day, total play money, one-tap **Mark Made ✓** toggles, individual order delete, two-tap
+  **Clear All**, and a **Coupon Codes** manager to create/delete codes that override the per-snowcone
+  price (including `$0` / FREE).
+- **Coupon Codes at Checkout:** Optional coupon code input at checkout that overrides the per-snowcone
+  price when a matching Admin Portal coupon is entered (case-insensitive).
 - **Confirmation:** Friendly celebration screen with pretend order number, item summary, and a
   button to start a new order.
 - **Build marker:** Non-printing footer `Build <7-char sha>`.
@@ -40,6 +43,5 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
 
 ## Approved decisions
 
-- 2026-12-30: Initial stripped-down kid-friendly storefront built with React + Vite + TypeScript,
-  zero external runtime dependencies beyond React, and a placeholder `????` 4th flavor ready to be
-  swapped in `src/flavors.ts`.
+- 2026-12-30: Initial stripped-down kid-friendly storefront built with React + Vite + TypeScript and
+  zero external runtime dependencies beyond React. Fourth flavor finalized as Cotton Candy.

@@ -3,7 +3,7 @@
 A super simple, kid-friendly pretend snowcone shop (`snowcones.nickweseman.com`).
 
 - **Product:** Snowcones — $2 each
-- **Flavors:** Grape, Tiger's Blood, Lemon Lime, and `????` (easy to update in `src/flavors.ts`)
+- **Flavors:** Grape, Tiger's Blood, Lemon Lime, and Cotton Candy
 - **Checkout:** Pretend credit card form with no validation, just for fun
 
 ## Development

@@ -45,7 +45,7 @@ describe('orders and admin prep summary', () => {
       { randomNumber: 1001, now },
     );
     const order2 = buildOrder(
-      addToCart(addToCart([], 'grape', 1), 'mystery', 3),
+      addToCart(addToCart([], 'grape', 1), 'cotton-candy', 3),
       'Jordan',
       { cardName: '', cardNumber: '', expiry: '', cvv: '' },
       { randomNumber: 1002, now },
@@ -59,7 +59,7 @@ describe('orders and admin prep summary', () => {
     expect(summary.totalDollars).toBe(14);
     expect(summary.pendingByFlavor.grape).toBe(3);
     expect(summary.pendingByFlavor['tigers-blood']).toBe(1);
-    expect(summary.pendingByFlavor.mystery).toBe(3);
+    expect(summary.pendingByFlavor['cotton-candy']).toBe(3);
 
     orders = toggleOrderStatus(orders, order1.id);
     summary = getPrepSummary(orders);

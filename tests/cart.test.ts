@@ -17,7 +17,7 @@ describe('flavors and pricing', () => {
       'Grape',
       "Tiger's Blood",
       'Lemon Lime',
-      '????',
+      'Cotton Candy',
     ]);
   });
 });
@@ -48,17 +48,17 @@ describe('cart operations', () => {
 
   it('removes a flavor directly', () => {
     let cart = addToCart([], 'grape', 1);
-    cart = addToCart(cart, 'mystery', 3);
+    cart = addToCart(cart, 'cotton-candy', 3);
     cart = removeFromCart(cart, 'grape');
 
-    expect(cart).toEqual([{ flavorId: 'mystery', quantity: 3 }]);
+    expect(cart).toEqual([{ flavorId: 'cotton-candy', quantity: 3 }]);
     expect(getCartTotal(cart)).toBe(6);
   });
 });
 
 describe('fake checkout', () => {
   it('accepts arbitrary or blank fake card details with no validation', () => {
-    const cart = addToCart(addToCart([], 'grape', 1), 'mystery', 2);
+    const cart = addToCart(addToCart([], 'grape', 1), 'cotton-candy', 2);
 
     const blankOrder = createFakeOrder(
       cart,
