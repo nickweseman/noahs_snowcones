@@ -52,8 +52,10 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
      renders cleanly (not just the floating snowcones) and check the `Build <sha>` footer.
    - Test the light/dark mode toggle (`🌙` / `☀️`) and scan the homepage QR code with another
      phone camera.
-   - Open **Admin Portal**, enter code `22`, tap **Print QR Sign**, and verify the printed poster
-     scans cleanly to `https://snowcones.nickweseman.com`.
+   - Open **Admin Portal**, enter code `22` (via keypad or keyboard — should auto-unlock
+     immediately without pressing an Unlock button), scroll to the bottom for **Shop QR Code**, tap
+     **Print QR Sign**, and verify the printed poster scans cleanly to
+     `https://snowcones.nickweseman.com`.
    - Place an order on one phone and confirm it appears automatically in the Admin Portal on
      another device.
 
@@ -180,7 +182,7 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   coconut), changed Cotton Candy to all-pink (no blue), and added Bring Your Own flavor option
   (Coke, Diet Coke, etc.).
 - 2026-12-30 `afbb530`: Finalized session handoff documentation in `AGENTS.md`.
-- 2026-12-30 (this commit): Instant 2-digit Admin PIN auto-unlock (keyboard + tactile keypad, no
+- 2026-12-30 `0f9793f`: Instant 2-digit Admin PIN auto-unlock (keyboard + tactile keypad, no
   Unlock button), moved `Shop QR Code` card to the bottom of the Admin Portal, added order filter
   tabs, and completed a full visual polish pass (refined light/dark surfaces, studio hero stage,
   segmented controls, inline SVG icons, horizontal wide card for Bring Your Own).
