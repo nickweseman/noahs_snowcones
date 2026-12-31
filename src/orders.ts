@@ -41,6 +41,10 @@ export interface PrepSummary {
 
 export const ORDERS_STORAGE_KEY = 'noahs_snowcones_orders_v1';
 
+export function hasCustomerName(customerName: string): boolean {
+  return customerName.trim().length > 0;
+}
+
 /** Orders are readable by anyone, so never keep more than the last 4 digits of what was typed. */
 export function maskCardDisplay(cardDisplay: string): string {
   const digits = cardDisplay.replace(/\D/g, '');

@@ -21,7 +21,7 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
   swaps them). Snowcone art shows both colors split down the middle.
 - **Cart:** Simple add/increment/decrement/remove. Same flavor pair in either order merges into one
   line (Grape + Cotton Candy = Cotton Candy + Grape).
-- **Checkout:** Dedicated **Customer Name** field plus a kid-friendly credit card form with
+- **Checkout:** Dedicated, **required Customer Name** field plus a kid-friendly credit card form with
   **zero validation** (any text or blank fields succeed) and an optional one-tap **"Use Saved
   Card"** autofill button. Never show the words "fake", "play", or "pretend" in the UI.
 - **Light / Dark Mode:** Header toggle (`🌙` / `☀️`) persisted in `localStorage` with system
@@ -56,7 +56,7 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
   buttons.
 - All 4 flavors selectable (single or half & half) with live snowcone art, and cart math is right
   ($2 single, $2.50 half & half, coupon override).
-- Fake checkout accepts any or blank input and shows confirmation. The order appears in the Admin
+- Fake checkout accepts any or blank card input (Customer Name is required) and shows confirmation. The order appears in the Admin
   Portal with correct per-flavor prep counts.
 - `npm test`, `npm run typecheck`, and `npm run build` pass.
 - Pushed to GitHub (`master`), connected to Cloudflare Pages, and live at
@@ -87,3 +87,5 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
 - 2026-12-30: Update Tiger's Blood description (watermelon & strawberry with a hint of coconut),
   make Cotton Candy pink-only (no blue), and add a Bring Your Own flavor option (e.g. Coke, Diet
   Coke) (Nick asked).
+- 2026-12-30: Customer Name is required at checkout; the card fields still have zero validation (Nick
+  asked).

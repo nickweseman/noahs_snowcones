@@ -1020,6 +1020,10 @@ input:focus-visible {
   background: var(--customer-input-bg);
 }
 
+.customer-field input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
 .form-divider {
   border-top: 1px dashed var(--border-strong);
   margin: 4px 0;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rowToOrder } from '../functions/api/_db';
 import { MAX_ITEM_QUANTITY, addToCart, updateQuantity } from '../src/cart';
-import { buildOrder, formatOrderTime, loadOrders, maskCardDisplay } from '../src/orders';
+import { buildOrder, formatOrderTime, hasCustomerName, loadOrders, maskCardDisplay } from '../src/orders';
 import { createSyncGuard } from '../src/syncGuard';
 import { loadTheme } from '../src/theme';
 
@@ -34,6 +34,14 @@ describe('card display masking', () => {
       created_at: '2026-12-30T20:00:00.000Z',
     });
     expect(order.cardDisplay).toBe('•••• 3456');
+  });
+});
+
+describe('required customer name', () => {
+  it('rejects blank or whitespace-only names', () => {
+    expect(hasCustomerName('')).toBe(false);
+    expect(hasCustomerName('   ')).toBe(false);
+    expect(hasCustomerName(' Sam ')).toBe(true);
   });
 });
 

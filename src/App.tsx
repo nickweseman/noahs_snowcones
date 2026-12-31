@@ -59,6 +59,7 @@ import {
   deleteOrder,
   formatOrderTime,
   getPrepSummary,
+  hasCustomerName,
   loadOrders,
   saveOrders,
   toggleOrderStatus,
@@ -113,6 +114,7 @@ export function App() {
   const [syncState, setSyncState] = useState<'loading' | 'live' | 'offline'>('loading');
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [submittingOrder, setSubmittingOrder] = useState<boolean>(false);
+  const [customerNameError, setCustomerNameError] = useState<boolean>(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   const adminResetTimerRef = useRef<number | null>(null);
@@ -120,6 +122,7 @@ export function App() {
   const syncGuardRef = useRef(createSyncGuard());
   // Kept across failed Pay taps so a retry re-sends the same order instead of a duplicate.
   const orderAttemptRef = useRef<{ randomNumber: number; now: Date } | null>(null);
+  const customerNameRef = useRef<HTMLInputElement | null>(null);
   const adminInputRef = useRef<HTMLInputElement | null>(null);
 
   const clearAdminResetTimer = useCallback(() => {
@@ -195,6 +198,7 @@ export function App() {
   useEffect(() => {
     if (screen === 'checkout') {
       setCheckoutError(null);
+      setCustomerNameError(false);
       void fetchCoupons()
         .then((remoteCoupons) => {
           setCoupons(remoteCoupons);
@@ -404,6 +408,11 @@ export function App() {
   async function handleCheckoutSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (submittingOrder) return;
+    if (!hasCustomerName(customerName)) {
+      setCustomerNameError(true);
+      customerNameRef.current?.focus();
+      return;
+    }
     setSubmittingOrder(true);
     setCheckoutError(null);
     orderAttemptRef.current ??= {
@@ -951,15 +960,28 @@ export function App() {
 
             <form className="checkout-form" onSubmit={handleCheckoutSubmit} noValidate>
               <label className="field customer-field">
-                <span>Customer Name</span>
+                <span>Customer Name (required)</span>
                 <input
+                  ref={customerNameRef}
                   type="text"
                   value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
+                  onChange={(e) => {
+                    setCustomerName(e.target.value);
+                    if (customerNameError) setCustomerNameError(false);
+                  }}
+                  required
+                  aria-invalid={customerNameError}
+                  aria-describedby={customerNameError ? 'customer-name-error' : undefined}
                   placeholder="Who is this order for?"
                   autoComplete="off"
                 />
               </label>
+
+              {customerNameError && (
+                <div id="customer-name-error" className="checkout-error" role="alert">
+                  Tell us your name so we know whose snowcone it is!
+                </div>
+              )}
 
               <div className="form-divider" />
 

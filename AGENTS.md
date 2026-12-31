@@ -19,9 +19,9 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   coupons, custom domain `https://snowcones.nickweseman.com` attached (public, no Cloudflare
   Access), and added to the maker-checker watch list (`C:\Users\nickw\makerchecker\config.json`)
   with all 5 labels (`needs-maker`, `needs-checker`, `needs-nick`, `approved`, `fast-lane`).
-- **Tests:** `npm test` **31/31** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
+- **Tests:** `npm test` **32/32** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
   `tests/coupons.test.ts` 3, `tests/halfAndHalf.test.ts` 5, `tests/api.test.ts` 4,
-  `tests/features.test.ts` 4, `tests/bugfixes.test.ts` 7). `npm run typecheck` (covering `src`, `functions`, `tests`) and
+  `tests/features.test.ts` 4, `tests/bugfixes.test.ts` 8). `npm run typecheck` (covering `src`, `functions`, `tests`) and
   `npm run build` pass.
 - **Browser-verified** in the agent's built-in Chromium (`npx vite preview --host 127.0.0.1 --port
   4173`, zero JS console errors): redesigned Shop screen + Share QR code card, light/dark mode
@@ -128,6 +128,7 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
 ## Rules (do not regress)
 
 - Keep the UI super stripped down, big, colorful, and kid-friendly.
+- Customer Name is required at checkout (blank shows an inline message and focuses the field).
 - Never add credit card validation to checkout, and never display the words "fake", "play", or
   "pretend" anywhere in the customer-facing UI (use "Use Saved Card" for autofill and "Total Sales"
   in Admin Portal).
@@ -206,3 +207,6 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   coupon says so; older orders show their date and "total today" now reads "total ordered" (it was
   never limited to today); Clear All disarms after 5s; theme follows the system until toggled; app
   starts when browser storage is blocked.
+- 2026-12-30 `f1475e1`: The bug-fix pass above; live-checked (`/` 200, `/api/health` ok, all returned
+  card numbers masked).
+- 2026-12-30: Customer Name required at checkout.
