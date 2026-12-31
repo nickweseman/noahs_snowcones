@@ -57,7 +57,9 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
 
 ## Where work picks up next
 
-Nothing is open. Wait for Nick's next request.
+Nothing is actively in progress. Brainstormed 5 New Year's Eve party promo ideas on 2026-12-31 in
+`docs/nye-2026-ideas.md` (unapproved, no code written); wait for Nick to pick any or send the next
+request.
 
 ## Layout
 
@@ -120,6 +122,7 @@ Nothing is open. Wait for Nick's next request.
 - `src/index.css`: Kid-friendly responsive styles with light/dark CSS variables and `@media print`
   QR stand poster stylesheet (hides chrome/build footer and forces black-on-white).
 - `tests/*.test.ts`: Vitest unit tests (see Status for counts).
+- `docs/nye-2026-ideas.md`: Brainstormed NYE 2026 party promo ideas (unapproved; reference only).
 
 ## Rules (do not regress)
 
