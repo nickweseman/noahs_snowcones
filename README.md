@@ -20,8 +20,8 @@ npm run build
 
 ## Deploy & Rollback
 
-- **Deploy:** Push to `master` auto-deploys to Cloudflare Pages (`npm run build`, output directory
-  `dist`). Not connected yet; see `AGENTS.md` → Where work picks up next.
+- **Deploy:** Push to `master` auto-deploys to Cloudflare Pages project `noahs-snowcones`
+  (`npm run build`, output directory `dist`) at `https://snowcones.nickweseman.com`.
 - **Rollback:** Roll back to a previous deployment in Cloudflare Pages, or `git revert <sha>` and push
   to `master`.
 - **Secrets required:** None (static public site, no Cloudflare Access).

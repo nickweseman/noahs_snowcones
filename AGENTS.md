@@ -9,7 +9,11 @@ all orders, and a coupon manager. Static React + Vite + TypeScript app meant for
 
 ## Status (as of 2026-12-30)
 
-- **Phase 1:** All requested features are built and committed on local `master`.
+- **Phase 1:** Built, pushed to public GitHub repo `nickweseman/noahs_snowcones` (`master`),
+  connected to Cloudflare Pages (`noahs-snowcones`, `npm run build` → `dist`), custom domain
+  `https://snowcones.nickweseman.com` attached (public, no Cloudflare Access), and added to the
+  maker-checker watch list (`C:\Users\nickw\makerchecker\config.json`) with all 5 labels
+  (`needs-maker`, `needs-checker`, `needs-nick`, `approved`, `fast-lane`).
 - **Tests:** `npm test` **16/16** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
   `tests/coupons.test.ts` 3, `tests/halfAndHalf.test.ts` 5). `npm run typecheck` and
   `npm run build` pass.
@@ -19,27 +23,16 @@ all orders, and a coupon manager. Static React + Vite + TypeScript app meant for
   Admin Portal (prep counts, Mark Made), Cotton Candy, coupon `FREE` → `$0`, and iPhone-sized
   viewport (`390×844`) layout across all screens.
 - **Never tested** in Nick's Edge or on an iPhone (Safari).
-- **Deploy path (once connected):** Push to `master` = auto-deploy on Cloudflare Pages
-  (`npm run build` → `dist`). Rollback via Cloudflare Pages deployments or `git revert` on `master`.
+- **Deploy path:** Push to `master` = auto-deploy on Cloudflare Pages (`noahs-snowcones`,
+  `npm run build` → `dist`) to `https://snowcones.nickweseman.com`. Rollback via Cloudflare Pages
+  deployments or `git revert` on `master`.
 
 ## Where work picks up next
 
-1. **Browser-check half & half** (built, not seen in a browser). Run `npm run build`, then
-   `npx vite preview --host 127.0.0.1 --port 4173`. Tap **1/2 & 1/2**, pick two flavors, add to
-   cart, check out, then open the Admin Portal. Expect `$2.50` each, split-color art, labels like
-   `1/2 Grape + 1/2 Cotton Candy`, and each flavor counted +0.5 per cone in "to make".
-2. **Deploy (when Nick asks).** Steps:
-   - Create a public GitHub repo with default branch `master`, and push.
-   - Cloudflare dashboard: Workers & Pages → Create → "Continue to Pages" (legacy Pages flow; the
-     default flow makes a Worker). Connect the repo, build `npm run build`, output `dist`.
-   - Add custom domain `snowcones.nickweseman.com`. Leave it public, with no Access app.
-   - Add the repo to the maker-checker watch list with labels `needs-maker`, `needs-checker`,
-     `needs-nick`, `approved`, and `fast-lane`.
-   - Report the `Build <sha>` to Nick, and check the live page for an injected Cloudflare Web
-     Analytics beacon.
-   - The session had no GitHub/Cloudflare sign-in (`gh` and the Cloudflare plugin were not
-     authenticated), so this step needs Nick to sign in first.
-3. **Optional, only if Nick asks:** shared orders across devices (a Pages Function + KV/D1)
+1. **Real-device verification (Nick):** Open `https://snowcones.nickweseman.com` on iPhone Safari
+   (primary mobile target) and Windows Edge; check the `Build <sha>` footer and confirm the layout
+   and flow feel good.
+2. **Optional, only if Nick asks:** shared orders across devices (a Pages Function + KV/D1)
    instead of `localStorage`.
 
 ## Layout
@@ -110,6 +103,9 @@ all orders, and a coupon manager. Static React + Vite + TypeScript app meant for
   checkout price override (including $0 FREE).
 - 2026-12-30 `3ad9885`: Half & half snowcones ($2.50, pick two flavors), split-color art, prep
   counts split 0.5/0.5, coupon override applies to half & half; full handoff docs.
-- 2026-12-30 (this commit): iPhone-sized (`390×844`) layout polish (fix Checkout coupon row
+- 2026-12-30 `ff64c43`: iPhone-sized (`390×844`) layout polish (fix Checkout coupon row
   overflow, clean header wrapping, `touch-action: manipulation` on buttons); Chromium-verified
   half & half and iPhone layout; updated spec/docs mobile target to iPhone.
+- 2026-12-30 (this commit): Connected public GitHub repo `nickweseman/noahs_snowcones`,
+  Cloudflare Pages (`noahs-snowcones`, `https://snowcones.nickweseman.com`), and maker-checker
+  watch list + labels.
