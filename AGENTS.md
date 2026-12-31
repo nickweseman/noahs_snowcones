@@ -24,11 +24,12 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   `tests/features.test.ts` 3). `npm run typecheck` (covering `src`, `functions`, `tests`) and
   `npm run build` pass.
 - **Browser-verified** in the agent's built-in Chromium (`npx vite preview --host 127.0.0.1 --port
-  4173`, `390×844` iPhone viewport, zero JS console errors): homepage + Share QR code card,
-  light/dark mode toggle (QR frame stays white with black modules in dark mode), cart + checkout
-  (`Quick & Easy Checkout`, `Use Saved Card`, zero "Play"/"Pretend"/"Fake" text), and Admin
-  Portal code gate (`99` rejected, `22` unlocks, `Total Sales`, `Shop QR Code` + `Print QR Sign`
-  button).
+  4173`, `390×844` iPhone viewport, zero JS console errors, at `f2713d0`): homepage + Share QR code
+  card, light/dark mode toggle (QR frame stays white with black modules in dark mode), cart +
+  checkout (`Quick & Easy Checkout`, `Use Saved Card`, zero "Play"/"Pretend"/"Fake" text), and
+  Admin Portal code gate (`99` rejected, `22` unlocks, `Total Sales`, `Shop QR Code` + `Print QR
+  Sign` button). The subsequent flavor copy/color + Bring Your Own update (`81735c6`) was verified
+  by unit tests, typecheck, and build (not re-checked in Chromium).
 - **Live-verified** on `https://snowcones.nickweseman.com` (`07374bc`): `/` returns HTTP 200
   (`Cache-Control: no-cache`, no Cloudflare Access, no Web Analytics beacon), `/api/health` returns
   `{"ok":true,"db":"ok"}`, and full `POST → GET → PATCH → DELETE` round-trips for `/api/orders`
@@ -93,12 +94,16 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   schema check) sharing orders and coupons across all devices.
 - `src/api.ts`: Frontend fetch client for `/api/orders` and `/api/coupons`.
 - `src/App.tsx`: The whole UI in one component, with screens `shop | checkout | done | admin`:
-  - Shop: mode toggle, flavor pickers, quantity, cart.
-  - Checkout: coupon box, Customer Name, fake card form.
+  - Header: brand button, cart pill, light/dark mode toggle (`🌙`/`☀️`), Admin Portal button.
+  - Shop: mode toggle, flavor pickers (5 flavors incl. Bring Your Own), quantity, cart, Share QR
+    code card.
+  - Checkout: coupon box, Customer Name, zero-validation card form (`Use Saved Card`).
   - Done: celebration receipt.
-  - Admin: stats, per-flavor prep, coupon manager, orders list.
+  - Admin: code `22` lock gate, stats (`Total Sales`), per-flavor prep, printable `Shop QR Code`
+    card (`Print QR Sign` + `@media print` poster), coupon manager, orders list.
   - Footer: non-printing `Build <sha>`.
-- `src/index.css`: Kid-friendly responsive styles (print hides the build footer).
+- `src/index.css`: Kid-friendly responsive styles with light/dark CSS variables and `@media print`
+  QR stand poster stylesheet (hides chrome/build footer and forces black-on-white).
 - `tests/*.test.ts`: Vitest unit tests (see Status for counts).
 
 ## Rules (do not regress)
@@ -164,6 +169,7 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   `Use Saved Card` and stat to `Total Sales`), added scannable vector QR code
   (`src/components/ShopQrCode.tsx`) on homepage + Admin Portal with printable QR stand sign
   (`@media print`), and gated Admin Portal behind code `22` (`src/adminAuth.ts`).
-- 2026-12-30 (this commit): Updated Tiger's Blood tagline (watermelon & strawberry with a hint of
+- 2026-12-30 `81735c6`: Updated Tiger's Blood tagline (watermelon & strawberry with a hint of
   coconut), changed Cotton Candy to all-pink (no blue), and added Bring Your Own flavor option
   (Coke, Diet Coke, etc.).
+- 2026-12-30 (this commit): Finalized session handoff documentation in `AGENTS.md`.
