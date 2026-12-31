@@ -9,17 +9,16 @@ all orders, and a coupon manager. Static React + Vite + TypeScript app meant for
 
 ## Status (as of 2026-12-30)
 
-- **Phase 1:** All requested features are built and committed on local `master`. Nothing is pushed
-  anywhere yet. Nick said on 2026-12-30 to leave GitHub/Cloudflare for later.
+- **Phase 1:** All requested features are built and committed on local `master`.
 - **Tests:** `npm test` **16/16** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
   `tests/coupons.test.ts` 3, `tests/halfAndHalf.test.ts` 5). `npm run typecheck` and
   `npm run build` pass.
 - **Browser-verified** in the agent's built-in Chromium (`npx vite preview --host 127.0.0.1 --port
-  4173`, zero console errors): shop, Customer Name + fake checkout, Admin Portal (prep counts, Mark
-  Made), Cotton Candy, and coupon `FREE` → `$0` end to end.
-- **Not browser-verified:** the half & half UI (mode toggle, second-flavor picker, split-color
-  art, cart/receipt/Admin labels). It is covered by unit tests, typecheck, and build only.
-- **Never tested** in Nick's Edge or on an iPad.
+  4173`, zero console errors): shop, half & half (mode toggle, split-color art, `$2.50` pricing,
+  `1/2 Grape + 1/2 Cotton Candy` labels, 0.5/0.5 prep counts), Customer Name + fake checkout,
+  Admin Portal (prep counts, Mark Made), Cotton Candy, coupon `FREE` → `$0`, and iPhone-sized
+  viewport (`390×844`) layout across all screens.
+- **Never tested** in Nick's Edge or on an iPhone (Safari).
 - **Deploy path (once connected):** Push to `master` = auto-deploy on Cloudflare Pages
   (`npm run build` → `dist`). Rollback via Cloudflare Pages deployments or `git revert` on `master`.
 
@@ -109,5 +108,8 @@ all orders, and a coupon manager. Static React + Vite + TypeScript app meant for
   per-flavor prep counts and Mark Made.
 - 2026-12-30 `e9ced09`: `????` placeholder replaced with Cotton Candy; Admin Portal coupon codes +
   checkout price override (including $0 FREE).
-- 2026-12-30 (this commit): Half & half snowcones ($2.50, pick two flavors), split-color art, prep
+- 2026-12-30 `3ad9885`: Half & half snowcones ($2.50, pick two flavors), split-color art, prep
   counts split 0.5/0.5, coupon override applies to half & half; full handoff docs.
+- 2026-12-30 (this commit): iPhone-sized (`390×844`) layout polish (fix Checkout coupon row
+  overflow, clean header wrapping, `touch-action: manipulation` on buttons); Chromium-verified
+  half & half and iPhone layout; updated spec/docs mobile target to iPhone.

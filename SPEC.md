@@ -42,7 +42,8 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
 ### Phase 1 — Storefront, Admin Portal, Coupons, Half & Half, Deploy
 
 **Exit criteria:**
-- Storefront renders cleanly on desktop and tablet/mobile with big kid-friendly buttons.
+- Storefront renders cleanly on desktop and iPhone (mobile-first phone layout) with big kid-friendly
+  buttons.
 - All 4 flavors selectable (single or half & half) with live snowcone art, and cart math is right
   ($2 single, $2.50 half & half, coupon override).
 - Fake checkout accepts any or blank input and shows confirmation. The order appears in the Admin
@@ -62,3 +63,4 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
   too; prep counts split each half & half cone 0.5/0.5.
 - 2026-12-30: Orders and coupons stored in `localStorage` (single-device). A shared backend
   (Pages Function + KV/D1) was offered but not requested.
+- 2026-12-30: Mobile target is iPhone (not iPad); overrides the global iPad default.
