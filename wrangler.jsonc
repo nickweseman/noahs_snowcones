@@ -1,0 +1,12 @@
+{
+  "name": "noahs-snowcones",
+  "compatibility_date": "2025-01-01",
+  "pages_build_output_dir": "dist",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "noahs-snowcones-db",
+      "database_id": "edde56b2-d223-487c-82b1-cc96b7a2ebb6"
+    }
+  ]
+}

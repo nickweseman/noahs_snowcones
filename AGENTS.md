@@ -2,21 +2,23 @@
 
 Noah's Snowcones: a super stripped-down, kid-friendly pretend ecommerce storefront. Snowcones are
 $2 for one flavor or $2.50 for half & half (two flavors in one cone). The four flavors are Grape,
-Tiger's Blood, Lemon Lime, and Cotton Candy. Checkout has a Customer Name field, a fake credit card
-form with no validation, and optional coupon codes. A same-URL Admin Portal shows daily prep counts,
-all orders, and a coupon manager. Static React + Vite + TypeScript app meant for Cloudflare Pages at
-`snowcones.nickweseman.com` (no backend, no Cloudflare Access, no secrets). Read `SPEC.md` for scope.
+Tiger's Blood, Lemon Lime, and Cotton Candy. Checkout has a Customer Name field, a zero-validation
+play credit card form (never display the word "fake" in the UI), and optional coupon codes. A
+same-URL Admin Portal shows daily prep counts, all orders from every phone, and a coupon manager,
+backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) at
+`snowcones.nickweseman.com` (public, no Cloudflare Access, no secrets). Read `SPEC.md` for scope.
 
 ## Status (as of 2026-12-30)
 
-- **Phase 1:** Built, pushed to public GitHub repo `nickweseman/noahs_snowcones` (`master`),
-  connected to Cloudflare Pages (`noahs-snowcones`, `npm run build` → `dist`), custom domain
-  `https://snowcones.nickweseman.com` attached (public, no Cloudflare Access), and added to the
-  maker-checker watch list (`C:\Users\nickw\makerchecker\config.json`) with all 5 labels
-  (`needs-maker`, `needs-checker`, `needs-nick`, `approved`, `fast-lane`).
-- **Tests:** `npm test` **16/16** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
-  `tests/coupons.test.ts` 3, `tests/halfAndHalf.test.ts` 5). `npm run typecheck` and
-  `npm run build` pass.
+- **Phase 1 & Phase 2:** Built, pushed to public GitHub repo `nickweseman/noahs_snowcones`
+  (`master`), connected to Cloudflare Pages (`noahs-snowcones`, `npm run build` → `dist`) with
+  Pages Functions + D1 (`noahs-snowcones-db`, binding `DB`) for shared multi-device orders and
+  coupons, custom domain `https://snowcones.nickweseman.com` attached (public, no Cloudflare
+  Access), and added to the maker-checker watch list (`C:\Users\nickw\makerchecker\config.json`)
+  with all 5 labels (`needs-maker`, `needs-checker`, `needs-nick`, `approved`, `fast-lane`).
+- **Tests:** `npm test` **20/20** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
+  `tests/coupons.test.ts` 3, `tests/halfAndHalf.test.ts` 5, `tests/api.test.ts` 4).
+  `npm run typecheck` (covering `src`, `functions`, `tests`) and `npm run build` pass.
 - **Browser-verified** in the agent's built-in Chromium (`npx vite preview --host 127.0.0.1 --port
   4173`, zero console errors): shop, half & half (mode toggle, split-color art, `$2.50` pricing,
   `1/2 Grape + 1/2 Cotton Candy` labels, 0.5/0.5 prep counts), Customer Name + fake checkout,
@@ -29,11 +31,10 @@ all orders, and a coupon manager. Static React + Vite + TypeScript app meant for
 
 ## Where work picks up next
 
-1. **Real-device verification (Nick):** Open `https://snowcones.nickweseman.com` on iPhone Safari
-   (primary mobile target) and Windows Edge; check the `Build <sha>` footer and confirm the layout
-   and flow feel good.
-2. **Optional, only if Nick asks:** shared orders across devices (a Pages Function + KV/D1)
-   instead of `localStorage`.
+1. **Real-device verification (Nick):** Open `https://snowcones.nickweseman.com` on two phones (or
+   iPhone Safari + Windows Edge), place an order on one phone, and verify it appears automatically
+   in the Admin Portal on the other device; check the `Build <sha>` footer and holiday falling
+   snowcones.
 
 ## Layout
 
@@ -61,6 +62,12 @@ all orders, and a coupon manager. Static React + Vite + TypeScript app meant for
 - `src/components/FallingSnowcones.tsx`: Holiday falling baby snowcones overlay (15 small SVG cones
   cycling through single and half & half flavors, `pointer-events: none`, pure CSS fall + sway,
   hidden for `prefers-reduced-motion` and print).
+- `wrangler.jsonc`: Cloudflare Pages config declaring D1 binding `DB` (`noahs-snowcones-db`).
+- `migrations/0001_init.sql`: D1 schema for `orders` and `coupons`.
+- `functions/api/_db.ts`, `health.ts`, `orders.ts`, `orders/[id].ts`, `coupons.ts`,
+  `coupons/[code].ts`: Cloudflare Pages Functions REST API (`Cache-Control: no-store`, idempotent
+  schema check) sharing orders and coupons across all devices.
+- `src/api.ts`: Frontend fetch client for `/api/orders` and `/api/coupons`.
 - `src/App.tsx`: The whole UI in one component, with screens `shop | checkout | done | admin`:
   - Shop: mode toggle, flavor pickers, quantity, cart.
   - Checkout: coupon box, Customer Name, fake card form.
@@ -73,7 +80,7 @@ all orders, and a coupon manager. Static React + Vite + TypeScript app meant for
 ## Rules (do not regress)
 
 - Keep the UI super stripped down, big, colorful, and kid-friendly.
-- Never add credit card validation to the pretend checkout.
+- Never add credit card validation to checkout, and never display the word "fake" anywhere in the UI.
 - Prices: $2 single, $2.50 half & half; a coupon overrides every cone's price (including $0).
 - Keep `CLAUDE.md` as the single line `@AGENTS.md`.
 - Keep the non-printing `Build <7-char sha>` footer.
@@ -112,5 +119,9 @@ all orders, and a coupon manager. Static React + Vite + TypeScript app meant for
 - 2026-12-30 `01ba5b6`: Connected public GitHub repo `nickweseman/noahs_snowcones`,
   Cloudflare Pages (`noahs-snowcones`, `https://snowcones.nickweseman.com`), and maker-checker
   watch list + labels.
-- 2026-12-30 (this commit): Holiday winter theme (snowy sky gradient, candy-cane header ribbon,
+- 2026-12-30 `0e00b39`: Holiday winter theme (snowy sky gradient, candy-cane header ribbon,
   festive red price pill) and falling baby snowcones (`FallingSnowcones.tsx`).
+- 2026-12-30 (this commit): Phase 2 — Shared multi-device orders & coupons via Cloudflare Pages
+  Functions + D1 (`noahs-snowcones-db`), Admin Portal live auto-refresh (5s) + Refresh button +
+  sync status banner, `/api/health` endpoint, 4 API unit tests, and removed all visible "fake"
+  wording from the UI.

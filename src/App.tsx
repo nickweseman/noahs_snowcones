@@ -1,4 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  clearRemoteOrders,
+  createRemoteOrder,
+  deleteRemoteCoupon,
+  deleteRemoteOrder,
+  fetchCoupons,
+  fetchOrders,
+  patchRemoteOrderStatus,
+  saveRemoteCoupon,
+} from './api';
 import {
   addToCart,
   formatItemLabel,
@@ -67,6 +77,27 @@ export function App() {
   const [completedOrder, setCompletedOrder] = useState<StoredOrder | null>(null);
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState<boolean>(false);
+  const [syncState, setSyncState] = useState<'loading' | 'live' | 'offline'>('loading');
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [submittingOrder, setSubmittingOrder] = useState<boolean>(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+  const syncFromServer = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setIsRefreshing(true);
+    try {
+      const [remoteOrders, remoteCoupons] = await Promise.all([
+        fetchOrders(),
+        fetchCoupons(),
+      ]);
+      setOrders(remoteOrders);
+      setCoupons(remoteCoupons);
+      setSyncState('live');
+    } catch {
+      setSyncState('offline');
+    } finally {
+      if (showSpinner) setIsRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
     saveOrders(orders);
@@ -75,6 +106,32 @@ export function App() {
   useEffect(() => {
     saveCoupons(coupons);
   }, [coupons]);
+
+  useEffect(() => {
+    void syncFromServer();
+  }, [syncFromServer]);
+
+  useEffect(() => {
+    if (screen === 'checkout') {
+      void fetchCoupons()
+        .then((remoteCoupons) => {
+          setCoupons(remoteCoupons);
+          setSyncState('live');
+        })
+        .catch(() => setSyncState('offline'));
+    }
+  }, [screen]);
+
+  useEffect(() => {
+    if (screen !== 'admin') return;
+    void syncFromServer();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        void syncFromServer();
+      }
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [screen, syncFromServer]);
 
   const selectedFlavor = getFlavorById(selectedFlavorId);
   const selectedSecondFlavor = isHalfAndHalf ? getFlavorById(secondFlavorId) : undefined;
@@ -142,15 +199,32 @@ export function App() {
     setCouponMessage(null);
   }
 
-  function handleSaveCoupon(event: React.FormEvent) {
+  async function handleSaveCoupon(event: React.FormEvent) {
     event.preventDefault();
     const parsedPrice = Number.parseFloat(newCouponPrice);
     if (!newCouponCode.trim() || !Number.isFinite(parsedPrice) || parsedPrice < 0) {
       return;
     }
-    setCoupons((prev) => upsertCoupon(prev, newCouponCode, parsedPrice));
+    const codeToSave = newCouponCode;
+    setCoupons((prev) => upsertCoupon(prev, codeToSave, parsedPrice));
     setNewCouponCode('');
     setNewCouponPrice('0');
+    try {
+      await saveRemoteCoupon(codeToSave, parsedPrice);
+      setSyncState('live');
+    } catch {
+      setSyncState('offline');
+    }
+  }
+
+  async function handleDeleteCoupon(code: string) {
+    setCoupons((prev) => deleteCoupon(prev, code));
+    try {
+      await deleteRemoteCoupon(code);
+      setSyncState('live');
+    } catch {
+      setSyncState('offline');
+    }
   }
 
   function handleFillPlayCard() {
@@ -162,18 +236,32 @@ export function App() {
     });
   }
 
-  function handleCheckoutSubmit(event: React.FormEvent) {
+  async function handleCheckoutSubmit(event: React.FormEvent) {
     event.preventDefault();
-    const order = buildOrder(cart, customerName, card, { coupon: activeCoupon });
-    setOrders((prev) => [order, ...prev]);
-    setCompletedOrder(order);
-    setCart([]);
-    setCustomerName('');
-    setCard(EMPTY_CARD);
-    setAppliedCouponCode(null);
-    setCouponInput('');
-    setCouponMessage(null);
-    setScreen('done');
+    if (submittingOrder) return;
+    setSubmittingOrder(true);
+    setCheckoutError(null);
+    const draftOrder = buildOrder(cart, customerName, card, { coupon: activeCoupon });
+    try {
+      const savedOrder = await createRemoteOrder(draftOrder);
+      setOrders((prev) => [savedOrder, ...prev.filter((o) => o.id !== savedOrder.id)]);
+      setSyncState('live');
+      setCompletedOrder(savedOrder);
+      setCart([]);
+      setCustomerName('');
+      setCard(EMPTY_CARD);
+      setAppliedCouponCode(null);
+      setCouponInput('');
+      setCouponMessage(null);
+      setScreen('done');
+    } catch {
+      setSyncState('offline');
+      setCheckoutError(
+        "Couldn't reach the snowcone shop right now. Check your connection and tap Pay again!"
+      );
+    } finally {
+      setSubmittingOrder(false);
+    }
   }
 
   function handleStartOver() {
@@ -185,13 +273,40 @@ export function App() {
     setScreen('shop');
   }
 
-  function handleClearAllOrders() {
+  async function handleToggleOrderStatus(order: StoredOrder) {
+    const nextStatus = order.status === 'done' ? 'pending' : 'done';
+    setOrders((prev) => toggleOrderStatus(prev, order.id));
+    try {
+      await patchRemoteOrderStatus(order.id, nextStatus);
+      setSyncState('live');
+    } catch {
+      setSyncState('offline');
+    }
+  }
+
+  async function handleDeleteOrder(orderId: string) {
+    setOrders((prev) => deleteOrder(prev, orderId));
+    try {
+      await deleteRemoteOrder(orderId);
+      setSyncState('live');
+    } catch {
+      setSyncState('offline');
+    }
+  }
+
+  async function handleClearAllOrders() {
     if (!confirmClearAll) {
       setConfirmClearAll(true);
       return;
     }
     setOrders([]);
     setConfirmClearAll(false);
+    try {
+      await clearRemoteOrders();
+      setSyncState('live');
+    } catch {
+      setSyncState('offline');
+    }
   }
 
   const sortedOrders = [...orders].sort((a, b) => {
@@ -492,7 +607,7 @@ export function App() {
         {screen === 'checkout' && (
           <section className="card checkout-card" aria-label="Pretend checkout">
             <div className="play-banner">
-              Play Store Checkout — Enter any fake card you want!
+              Play Store Checkout — Enter any card you want!
             </div>
 
             <div className="checkout-summary">
@@ -573,7 +688,7 @@ export function App() {
               <div className="form-divider" />
 
               <div className="form-header-row">
-                <h2>Fake Credit Card</h2>
+                <h2>Credit Card</h2>
                 <button
                   type="button"
                   className="secondary-btn fill-btn"
@@ -595,7 +710,7 @@ export function App() {
               </label>
 
               <label className="field">
-                <span>Fake Card Number</span>
+                <span>Card Number</span>
                 <input
                   type="text"
                   inputMode="numeric"
@@ -631,16 +746,33 @@ export function App() {
                 </label>
               </div>
 
+              {checkoutError && (
+                <div className="checkout-error" role="alert">
+                  {checkoutError}
+                </div>
+              )}
+
               <div className="checkout-actions">
                 <button
                   type="button"
                   className="secondary-btn"
-                  onClick={() => setScreen('shop')}
+                  onClick={() => {
+                    setCheckoutError(null);
+                    setScreen('shop');
+                  }}
                 >
                   ← Back
                 </button>
-                <button type="submit" className="primary-btn pay-btn">
-                  {total === 0 ? 'Place Free Order!' : `Pay ${formatPrice(total)}!`}
+                <button
+                  type="submit"
+                  className="primary-btn pay-btn"
+                  disabled={submittingOrder}
+                >
+                  {submittingOrder
+                    ? 'Sending Order...'
+                    : total === 0
+                      ? 'Place Free Order!'
+                      : `Pay ${formatPrice(total)}!`}
                 </button>
               </div>
             </form>
@@ -696,7 +828,7 @@ export function App() {
               </li>
             </ul>
 
-            <p className="card-used">Fake Card: {completedOrder.cardDisplay}</p>
+            <p className="card-used">Card: {completedOrder.cardDisplay}</p>
 
             <button type="button" className="primary-btn again-btn" onClick={handleStartOver}>
               Order More Snowcones!
@@ -712,13 +844,31 @@ export function App() {
                   <h2 className="admin-title">Admin Portal</h2>
                   <p className="admin-subtitle">What to make for the day</p>
                 </div>
-                <button
-                  type="button"
-                  className="secondary-btn"
-                  onClick={() => setScreen('shop')}
-                >
-                  ← Back to Shop
-                </button>
+                <div className="admin-header-btns">
+                  <button
+                    type="button"
+                    className="secondary-btn refresh-btn"
+                    onClick={() => void syncFromServer(true)}
+                    disabled={isRefreshing}
+                  >
+                    {isRefreshing ? 'Refreshing...' : '↻ Refresh'}
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    onClick={() => setScreen('shop')}
+                  >
+                    ← Shop
+                  </button>
+                </div>
+              </div>
+
+              <div className={`sync-banner sync-${syncState}`} role="status">
+                {syncState === 'live' &&
+                  'Live · Orders & coupons sync across all phones automatically'}
+                {syncState === 'loading' && 'Connecting to shared order list...'}
+                {syncState === 'offline' &&
+                  "Offline · Couldn't reach server (showing cached data from this device)"}
               </div>
 
               <div className="stats-grid">
@@ -839,7 +989,7 @@ export function App() {
                       <button
                         type="button"
                         className="remove-btn"
-                        onClick={() => setCoupons((prev) => deleteCoupon(prev, coupon.code))}
+                        onClick={() => void handleDeleteCoupon(coupon.code)}
                         aria-label={`Delete coupon ${coupon.code}`}
                       >
                         ✕
@@ -930,14 +1080,14 @@ export function App() {
                           <button
                             type="button"
                             className={isDone ? 'secondary-btn toggle-btn' : 'primary-btn toggle-btn'}
-                            onClick={() => setOrders((prev) => toggleOrderStatus(prev, order.id))}
+                            onClick={() => void handleToggleOrderStatus(order)}
                           >
                             {isDone ? 'Mark To Make' : 'Mark Made ✓'}
                           </button>
                           <button
                             type="button"
                             className="remove-btn"
-                            onClick={() => setOrders((prev) => deleteOrder(prev, order.id))}
+                            onClick={() => void handleDeleteOrder(order.id)}
                             aria-label={`Delete order ${order.orderNumber}`}
                           >
                             ✕

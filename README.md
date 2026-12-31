@@ -4,10 +4,12 @@ A super simple, kid-friendly pretend snowcone shop (`snowcones.nickweseman.com`)
 
 - **Product:** Snowcones, $2 single flavor or $2.50 half & half (two flavors in one cone)
 - **Flavors:** Grape, Tiger's Blood, Lemon Lime, and Cotton Candy
-- **Checkout:** Customer Name + pretend credit card form with no validation, plus coupon codes
+- **Checkout:** Customer Name + zero-validation play credit card form, plus coupon codes
 - **Admin Portal:** Same URL (header button). Daily prep counts per flavor, all orders with
   Mark Made, and a coupon code manager (price override, including free)
-- **Storage:** Browser `localStorage` only (orders and coupons stay on the device they were entered on)
+- **Storage:** Shared Cloudflare D1 (`noahs-snowcones-db`) via Cloudflare Pages Functions
+  (`/api/orders`, `/api/coupons`, `/api/health`) so orders from every phone appear in one shared
+  Admin Portal
 
 ## Development
 

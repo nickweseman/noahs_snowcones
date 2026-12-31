@@ -31,11 +31,13 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
   - Per-flavor "to make" counts. A half & half cone counts as 0.5 of each flavor.
   - All orders (pending first), with Mark Made ✓ toggle, single delete, and two-tap Clear All.
   - Coupon Codes manager: create/update/delete codes with a per-snowcone price.
-- **Storage:** Orders and coupons live in browser `localStorage` on the device they were entered on.
-  No backend, so orders don't sync between devices.
+- **Storage:** Shared **Cloudflare D1** database (`noahs-snowcones-db`, bound as `DB`) via
+  Cloudflare Pages Functions (`/api/orders`, `/api/coupons`, `/api/health`) so orders placed on any
+  phone appear in the shared Admin Portal and coupons work across all devices. Browser
+  `localStorage` is kept only as a local cache when offline, with an explicit sync status banner.
 - **Confirmation:** Celebration screen with pretend order number, items, coupon used, and total.
 - **Build marker:** Non-printing footer `Build <7-char sha>`.
-- **Hosting:** Static Cloudflare Pages (public, no Cloudflare Access, no backend, no secrets).
+- **Hosting:** Cloudflare Pages + Pages Functions + D1 (public, no Cloudflare Access, no secrets).
 
 ## Phases
 
@@ -66,3 +68,7 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
 - 2026-12-30: Mobile target is iPhone (not iPad); overrides the global iPad default.
 - 2026-12-30: Holiday winter theme with baby snowcones falling gently from the sky like snow
   (`pointer-events: none`, respects `prefers-reduced-motion`).
+- 2026-12-30: Phase 2 — Shared multi-device orders and coupons via Cloudflare Pages Functions + D1
+  (`noahs-snowcones-db`) so anyone can order from their own phone and all orders appear in the
+  Admin Portal (Nick asked).
+- 2026-12-30: Never show the word "fake" anywhere in the customer-facing UI (Nick asked).
