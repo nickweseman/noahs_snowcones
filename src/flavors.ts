@@ -25,7 +25,7 @@ export const FLAVORS: readonly Flavor[] = [
   {
     id: 'tigers-blood',
     name: "Tiger's Blood",
-    tagline: 'Wild berry & coconut!',
+    tagline: 'Watermelon & strawberry with a hint of coconut!',
     primaryColor: '#ef4444',
     secondaryColor: '#f43f5e',
     accentColor: '#fecdd3',
@@ -43,10 +43,19 @@ export const FLAVORS: readonly Flavor[] = [
   {
     id: 'cotton-candy',
     name: 'Cotton Candy',
-    tagline: 'Sweet pink & blue cloud!',
+    tagline: 'Sweet fluffy pink cloud!',
     primaryColor: '#f472b6',
-    secondaryColor: '#38bdf8',
+    secondaryColor: '#ec4899',
     accentColor: '#fce7f3',
+    textColor: '#ffffff',
+  },
+  {
+    id: 'byo',
+    name: 'Bring Your Own',
+    tagline: 'Bring your own drink (Coke, Diet Coke, etc.)!',
+    primaryColor: '#d97706',
+    secondaryColor: '#92400e',
+    accentColor: '#fef3c7',
     textColor: '#ffffff',
   },
 ] as const;

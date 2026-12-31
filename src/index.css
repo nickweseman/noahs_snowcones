@@ -343,6 +343,10 @@ button {
   gap: 12px;
 }
 
+.flavor-btn:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .flavor-btn {
   display: flex;
   flex-direction: column;
@@ -910,6 +914,10 @@ button {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+.prep-flavor-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .prep-flavor-card {

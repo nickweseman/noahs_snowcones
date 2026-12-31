@@ -1,8 +1,9 @@
 # AGENTS.md
 
 Noah's Snowcones: a super stripped-down, kid-friendly pretend ecommerce storefront. Snowcones are
-$2 for one flavor or $2.50 for half & half (two flavors in one cone). The four flavors are Grape,
-Tiger's Blood, Lemon Lime, and Cotton Candy. Checkout has a Customer Name field, a zero-validation
+$2 for one flavor or $2.50 for half & half (two flavors in one cone). The five flavor options are
+Grape, Tiger's Blood, Lemon Lime, Cotton Candy, and Bring Your Own (e.g. Coke, Diet Coke). Checkout
+has a Customer Name field, a zero-validation
 card form with a "Use Saved Card" autofill button (never display "fake", "play", or "pretend" in
 the UI), and optional coupon codes. The storefront supports light/dark mode and shows a scannable
 QR code for `snowcones.nickweseman.com`. A same-URL Admin Portal (gated by admin code `22`) shows
@@ -157,9 +158,12 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   wording from the UI.
 - 2026-12-30 `7c02052`: Finalized session handoff in `AGENTS.md` with live smoke-test results
   and decided-items list.
-- 2026-12-30 (this commit): Fixed Edge iOS rendering (moved `.snowcone-sky` to `z-index: 0` behind
+- 2026-12-30 `f2713d0`: Fixed Edge iOS rendering (moved `.snowcone-sky` to `z-index: 0` behind
   `.main`, removed `will-change: transform` / `translate3d` / `backdrop-filter`), added light/dark
   mode toggle (`src/theme.ts`), removed all visible "Play"/"Pretend" copy (changed autofill to
   `Use Saved Card` and stat to `Total Sales`), added scannable vector QR code
   (`src/components/ShopQrCode.tsx`) on homepage + Admin Portal with printable QR stand sign
   (`@media print`), and gated Admin Portal behind code `22` (`src/adminAuth.ts`).
+- 2026-12-30 (this commit): Updated Tiger's Blood tagline (watermelon & strawberry with a hint of
+  coconut), changed Cotton Candy to all-pink (no blue), and added Bring Your Own flavor option
+  (Coke, Diet Coke, etc.).

@@ -11,14 +11,23 @@ import {
 import { FLAVORS, SNOWCONE_PRICE } from '../src/flavors';
 
 describe('flavors and pricing', () => {
-  it('has one $2 product with the four expected flavors', () => {
+  it('has one $2 product with the five expected flavors and accurate descriptions', () => {
     expect(SNOWCONE_PRICE).toBe(2);
     expect(FLAVORS.map((f) => f.name)).toEqual([
       'Grape',
       "Tiger's Blood",
       'Lemon Lime',
       'Cotton Candy',
+      'Bring Your Own',
     ]);
+    const tigersBlood = FLAVORS.find((f) => f.id === 'tigers-blood');
+    expect(tigersBlood?.tagline.toLowerCase()).toContain('watermelon');
+    expect(tigersBlood?.tagline.toLowerCase()).toContain('strawberry');
+    expect(tigersBlood?.tagline.toLowerCase()).toContain('coconut');
+
+    const cottonCandy = FLAVORS.find((f) => f.id === 'cotton-candy');
+    expect(cottonCandy?.tagline.toLowerCase()).toContain('pink');
+    expect(cottonCandy?.tagline.toLowerCase()).not.toContain('blue');
   });
 });
 

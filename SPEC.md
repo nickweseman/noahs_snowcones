@@ -10,11 +10,12 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
 - **One product, two styles:**
   - Single-flavor snowcone: **$2**.
   - Half & half snowcone (two flavors in one cone): **$2.50**.
-- **Four flavors:**
+- **Five flavor options:**
   1. Grape
-  2. Tiger's Blood
+  2. Tiger's Blood (watermelon & strawberry with a hint of coconut)
   3. Lemon Lime
-  4. Cotton Candy
+  4. Cotton Candy (pink)
+  5. Bring Your Own (e.g. Coke, Diet Coke, etc.)
 - **Shop:** Toggle between **1 Flavor ($2)** and **1/2 & 1/2 (2 Flavors) ($2.50)**. In half & half
   mode, pick a first half and a second half (the two must differ; picking the other half's flavor
   swaps them). Snowcone art shows both colors split down the middle.
@@ -83,3 +84,6 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
 - 2026-12-30: Add light/dark mode toggle, homepage + Admin Portal QR code for
   `https://snowcones.nickweseman.com` with printable Admin QR stand sign, and require admin code
   `22` to unlock Admin Portal (Nick asked).
+- 2026-12-30: Update Tiger's Blood description (watermelon & strawberry with a hint of coconut),
+  make Cotton Candy pink-only (no blue), and add a Bring Your Own flavor option (e.g. Coke, Diet
+  Coke) (Nick asked).
