@@ -29,8 +29,8 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   gate (`99` rejected, `22` auto-unlocks immediately with no Unlock button click), and Admin Portal
   dashboard (`To Make` / `Total Ordered` / `Total Sales`, order filter tabs, `Coupon Codes`, and
   `Shop QR Code` + `Print QR Sign` at the bottom of the page). Note: the webview pane rendered at
-  ~847px CSS width despite `390×844` viewport sizing, so narrow mobile breakpoints still need
-  real-device verification on iPhone.
+  ~847px CSS width despite `390×844` viewport sizing, so narrow mobile breakpoints were not
+  checked by the agent.
 - **Latest app code is live (`ef324f1`):** the bug-fix pass (`f1475e1`) and required Customer Name
   (`ef324f1`). Checked locally with `npx wrangler@4 pages dev dist` (real Functions + local D1) in
   the built-in Chromium: lost order response + retry leaves one order, Mark Made survives an
@@ -38,40 +38,26 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   blank name sends no order. Checked live, read-only: `/` 200, `/api/health` ok, new bundle served,
   all 4 existing orders returned masked cards (at `f1475e1`). No live test order was placed.
 - **Test-only coverage:** starting up with browser storage blocked was not tried in a browser.
-- **Known gap:** `/api/orders` and `/api/coupons` have no server-side auth. Code `22` only gates the
+- **Accepted:** `/api/orders` and `/api/coupons` have no server-side auth. Code `22` only gates the
   screen, so anyone who calls the API can read customer names or change/delete orders and coupons.
-  Reported to Nick 2026-12-30; no decision yet, so do not build it without his OK.
+  See Decided.
 - **Known gap:** Customer Name is required by the checkout screen only. The API still accepts a blank
   name (stored as `Guest`), e.g. from a phone with an old page open.
-- **Known gap:** orders placed before `f1475e1` may still hold the full typed card number in the D1
+- **Accepted:** orders placed before `f1475e1` may still hold the full typed card number in the D1
   `card_display` column. The API masks it on read; deleting those orders removes it.
 - **Live write round-trip** last run at `07374bc` on `https://snowcones.nickweseman.com`: `/` returns HTTP 200
   (`Cache-Control: no-cache`, no Cloudflare Access, no Web Analytics beacon), `/api/health` returns
   `{"ok":true,"db":"ok"}`, and full `POST → GET → PATCH → DELETE` round-trips for `/api/orders`
   (including half & half) and `/api/coupons` succeed against D1 (`noahs-snowcones-db`, UUID
   `edde56b2-d223-487c-82b1-cc96b7a2ebb6`) and were cleaned up.
-- **Real-device verification pending:** Edge on iOS fix (moving `.snowcone-sky` to `z-index: 0`
-  behind `.main`, removing `will-change: transform` / `translate3d` / `backdrop-filter`), light/dark
-  mode, QR scanning from screen and printed paper, and Admin Portal code `22` need real-device
-  checks on iOS Edge + iPhone Safari + physical printer.
+- **Real-device and print checks:** closed by Nick 2026-12-30 ("all fine"); no per-device details given.
 - **Deploy path:** Push to `master` = auto-deploy on Cloudflare Pages (`noahs-snowcones`,
   `npm run build` → `dist`) to `https://snowcones.nickweseman.com`. Rollback via Cloudflare Pages
   deployments or `git revert` on `master`.
 
 ## Where work picks up next
 
-No code work is in progress. Open items:
-
-1. **Real-device verification (Nick), none reported yet.** Record results here.
-   - In **Edge on iOS** (and iPhone Safari), open `https://snowcones.nickweseman.com`: the whole shop
-     renders, not just the falling snowcones, and the `Build <sha>` footer is `ef324f1` or newer.
-   - Toggle light/dark mode, and scan the homepage QR code with another phone.
-   - At checkout, tap **Pay** with a blank name: a message appears and no order is sent. Add a name
-     and pay: the order appears in the **Admin Portal** on another device.
-   - In the Admin Portal (code `22` unlocks with no button), tap **Mark Made** and confirm it stays
-     that way for 10 seconds.
-   - Tap **Print QR Sign** at the bottom of the Admin Portal and scan the printed poster.
-2. **Nick's decision:** whether the API should check the admin code (see Known gap in Status).
+Nothing is open. Wait for Nick's next request.
 
 ## Layout
 
@@ -170,6 +156,10 @@ No code work is in progress. Open items:
 
 ## Decided: do not raise again
 
+- **No server-side admin code check on the API** — accepted as is 2026-12-30 — code `22` gates the
+  screen only.
+- **Full card numbers in pre-`f1475e1` D1 rows** — accepted as is 2026-12-30 — masked on read; no
+  cleanup needed.
 - **No MCP server** — declined 2026-12-30 — simple public storefront, not needed.
 - **No Cloudflare Access** — declined 2026-12-30 — intentionally public like `boxes.nickweseman.com`.
 - **iPhone target (not iPad)** — decided 2026-12-30 — overrides the global iPad default.
