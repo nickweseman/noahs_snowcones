@@ -3,11 +3,10 @@
 Noah's Snowcones: a super stripped-down, kid-friendly pretend ecommerce storefront. Snowcones are
 $2 for one flavor or $2.50 for half & half (two flavors in one cone). The five flavor options are
 Grape, Tiger's Blood, Lemon Lime, Cotton Candy, and Bring Your Own (e.g. Coke, Diet Coke). Checkout
-has a Customer Name field, a zero-validation
-card form with a "Use Saved Card" autofill button (never display "fake", "play", or "pretend" in
+has a required Customer Name field, a zero-validation card form with a "Use Saved Card" autofill button (never display "fake", "play", or "pretend" in
 the UI), and optional coupon codes. The storefront supports light/dark mode and shows a scannable
 QR code for `snowcones.nickweseman.com`. A same-URL Admin Portal (gated by admin code `22`) shows
-daily prep counts, all orders from every phone, a printable QR stand sign, and a coupon manager,
+prep counts, all orders from every phone, a printable QR stand sign, and a coupon manager,
 backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) at
 `snowcones.nickweseman.com` (public, no Cloudflare Access, no secrets). Read `SPEC.md` for scope.
 
@@ -32,13 +31,21 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   `Shop QR Code` + `Print QR Sign` at the bottom of the page). Note: the webview pane rendered at
   ~847px CSS width despite `390×844` viewport sizing, so narrow mobile breakpoints still need
   real-device verification on iPhone.
-- **Bug-fix pass (2026-12-30):** see History for the list. Checked
-  with `npx wrangler@4 pages dev dist` (real Functions + local D1) and the built-in Chromium: lost
-  order response + retry leaves one order, Mark Made survives an overlapping slow poll, coupon
-  created mid-checkout applies, card numbers come back masked. Not checked on a real phone or live.
+- **Latest app code is live (`ef324f1`):** the bug-fix pass (`f1475e1`) and required Customer Name
+  (`ef324f1`). Checked locally with `npx wrangler@4 pages dev dist` (real Functions + local D1) in
+  the built-in Chromium: lost order response + retry leaves one order, Mark Made survives an
+  overlapping slow poll, a coupon created mid-checkout applies, card numbers come back masked, a
+  blank name sends no order. Checked live, read-only: `/` 200, `/api/health` ok, new bundle served,
+  all 4 existing orders returned masked cards (at `f1475e1`). No live test order was placed.
+- **Test-only coverage:** starting up with browser storage blocked was not tried in a browser.
 - **Known gap:** `/api/orders` and `/api/coupons` have no server-side auth. Code `22` only gates the
   screen, so anyone who calls the API can read customer names or change/delete orders and coupons.
-- **Live-verified** on `https://snowcones.nickweseman.com` (`07374bc`): `/` returns HTTP 200
+  Reported to Nick 2026-12-30; no decision yet, so do not build it without his OK.
+- **Known gap:** Customer Name is required by the checkout screen only. The API still accepts a blank
+  name (stored as `Guest`), e.g. from a phone with an old page open.
+- **Known gap:** orders placed before `f1475e1` may still hold the full typed card number in the D1
+  `card_display` column. The API masks it on read; deleting those orders removes it.
+- **Live write round-trip** last run at `07374bc` on `https://snowcones.nickweseman.com`: `/` returns HTTP 200
   (`Cache-Control: no-cache`, no Cloudflare Access, no Web Analytics beacon), `/api/health` returns
   `{"ok":true,"db":"ok"}`, and full `POST → GET → PATCH → DELETE` round-trips for `/api/orders`
   (including half & half) and `/api/coupons` succeed against D1 (`noahs-snowcones-db`, UUID
@@ -53,17 +60,18 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
 
 ## Where work picks up next
 
-1. **Real-device verification (Nick):**
-   - Open `https://snowcones.nickweseman.com` in **Edge on iOS** and confirm the full storefront
-     renders cleanly (not just the floating snowcones) and check the `Build <sha>` footer.
-   - Test the light/dark mode toggle (`🌙` / `☀️`) and scan the homepage QR code with another
-     phone camera.
-   - Open **Admin Portal**, enter code `22` (via keypad or keyboard — should auto-unlock
-     immediately without pressing an Unlock button), scroll to the bottom for **Shop QR Code**, tap
-     **Print QR Sign**, and verify the printed poster scans cleanly to
-     `https://snowcones.nickweseman.com`.
-   - Place an order on one phone and confirm it appears automatically in the Admin Portal on
-     another device.
+No code work is in progress. Open items:
+
+1. **Real-device verification (Nick), none reported yet.** Record results here.
+   - In **Edge on iOS** (and iPhone Safari), open `https://snowcones.nickweseman.com`: the whole shop
+     renders, not just the falling snowcones, and the `Build <sha>` footer is `ef324f1` or newer.
+   - Toggle light/dark mode, and scan the homepage QR code with another phone.
+   - At checkout, tap **Pay** with a blank name: a message appears and no order is sent. Add a name
+     and pay: the order appears in the **Admin Portal** on another device.
+   - In the Admin Portal (code `22` unlocks with no button), tap **Mark Made** and confirm it stays
+     that way for 10 seconds.
+   - Tap **Print QR Sign** at the bottom of the Admin Portal and scan the printed poster.
+2. **Nick's decision:** whether the API should check the admin code (see Known gap in Status).
 
 ## Layout
 
@@ -100,6 +108,8 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   cycling through single and half & half flavors, `pointer-events: none`, `z-index: 0` behind page
   content, 2D CSS fall + sway without `will-change` for iOS WKWebView stability, hidden for
   `prefers-reduced-motion` and print).
+- `tests/bugfixes.test.ts` covers masking, required name, quantity cap, order dates, sync guard, and
+  blocked storage.
 - `wrangler.jsonc`: Cloudflare Pages config declaring D1 binding `DB` (`noahs-snowcones-db`).
 - `migrations/0001_init.sql`: D1 schema for `orders` and `coupons`.
 - `functions/api/_db.ts`, `health.ts`, `orders.ts`, `orders/[id].ts`, `coupons.ts`,
@@ -153,6 +163,9 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   and `cf` are not installed globally.
 - `npm install` warns about 3 audit vulnerabilities (dev tooling) and an unapproved esbuild
   postinstall script. Build and tests work regardless; not addressed.
+- To run the whole app locally (UI + API + a local D1, never the live one): `npm run build`, then
+  `npx wrangler@4 pages dev dist --port 8799 --ip 127.0.0.1`. `vite preview` has no API. State goes
+  in the git-ignored `.wrangler/` unless `--persist-to` is set.
 - Static Cloudflare Pages build: `npm run build`, output directory `dist`.
 
 ## Decided: do not raise again
@@ -200,13 +213,11 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   Unlock button), moved `Shop QR Code` card to the bottom of the Admin Portal, added order filter
   tabs, and completed a full visual polish pass (refined light/dark surfaces, studio hero stage,
   segmented controls, inline SVG icons, horizontal wide card for Bring Your Own).
-- 2026-12-30 (bug-fix pass): Card numbers masked to last 4 (the full number was readable from the
+- 2026-12-30 `f1475e1`: Bug-fix pass. Card numbers masked to last 4 (the full number was readable from the
   public API); Pay retry no longer duplicates an order; polls no longer undo Mark
   Made/delete/coupon changes; cart lines capped at 99 to match the API (it recorded 99 cones at the
   full price); coupons created mid-checkout can be applied, Enter applies a coupon, and a withdrawn
   coupon says so; older orders show their date and "total today" now reads "total ordered" (it was
   never limited to today); Clear All disarms after 5s; theme follows the system until toggled; app
   starts when browser storage is blocked.
-- 2026-12-30 `f1475e1`: The bug-fix pass above; live-checked (`/` 200, `/api/health` ok, all returned
-  card numbers masked).
-- 2026-12-30: Customer Name required at checkout.
+- 2026-12-30 `ef324f1`: Customer Name required at checkout (inline message, field focused).
