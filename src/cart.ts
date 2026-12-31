@@ -137,6 +137,6 @@ export function createFakeOrder(
     totalItems,
     totalDollars,
     customerName: trimmedName || 'Snowcone Fan',
-    cardDisplay: trimmedNumber || 'Play Card',
+    cardDisplay: trimmedNumber || 'Saved Card',
   };
 }

@@ -20,15 +20,22 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
   swaps them). Snowcone art shows both colors split down the middle.
 - **Cart:** Simple add/increment/decrement/remove. Same flavor pair in either order merges into one
   line (Grape + Cotton Candy = Cotton Candy + Grape).
-- **Pretend Checkout:** Dedicated **Customer Name** field plus a kid-friendly fake credit card form
-  with **zero validation** (any text or blank fields succeed) and an optional one-tap "Use Play
-  Card" autofill button.
+- **Checkout:** Dedicated **Customer Name** field plus a kid-friendly credit card form with
+  **zero validation** (any text or blank fields succeed) and an optional one-tap **"Use Saved
+  Card"** autofill button. Never show the words "fake", "play", or "pretend" in the UI.
+- **Light / Dark Mode:** Header toggle (`🌙` / `☀️`) persisted in `localStorage` with system
+  preference fallback.
+- **QR Code Sharing & Printing:** Scannable vector SVG QR code pointing to
+  `https://snowcones.nickweseman.com` on the homepage and in the Admin Portal, with a one-tap
+  **Print QR Sign** button in the Admin Portal that prints a clean black-on-white stand poster.
 - **Coupon Codes at Checkout:** Optional coupon code input at checkout. A matching Admin Portal
   coupon (case-insensitive) overrides the price of **every** snowcone in the order, single or half &
   half, including `$0` / FREE.
-- **Admin Portal:** **Admin Portal** button on the same URL (no login; it's pretend). Shows:
-  - Snowcones to Make, Total Ordered, Play Money.
+- **Admin Portal:** **Admin Portal** button on the same URL, protected by admin code **`22`**
+  (re-locks when exiting to the Shop). Shows:
+  - Snowcones to Make, Total Ordered, Total Sales.
   - Per-flavor "to make" counts. A half & half cone counts as 0.5 of each flavor.
+  - Printable Shop QR Code card (`Print QR Sign`).
   - All orders (pending first), with Mark Made ✓ toggle, single delete, and two-tap Clear All.
   - Coupon Codes manager: create/update/delete codes with a per-snowcone price.
 - **Storage:** Shared **Cloudflare D1** database (`noahs-snowcones-db`, bound as `DB`) via
@@ -71,4 +78,8 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
 - 2026-12-30: Phase 2 — Shared multi-device orders and coupons via Cloudflare Pages Functions + D1
   (`noahs-snowcones-db`) so anyone can order from their own phone and all orders appear in the
   Admin Portal (Nick asked).
-- 2026-12-30: Never show the word "fake" anywhere in the customer-facing UI (Nick asked).
+- 2026-12-30: Never show the words "fake", "play", or "pretend" anywhere in the customer-facing UI
+  (Nick asked; use "Use Saved Card" and "Total Sales").
+- 2026-12-30: Add light/dark mode toggle, homepage + Admin Portal QR code for
+  `https://snowcones.nickweseman.com` with printable Admin QR stand sign, and require admin code
+  `22` to unlock Admin Portal (Nick asked).

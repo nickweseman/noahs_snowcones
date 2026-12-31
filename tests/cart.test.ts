@@ -69,7 +69,7 @@ describe('fake checkout', () => {
     expect(blankOrder.totalItems).toBe(3);
     expect(blankOrder.totalDollars).toBe(6);
     expect(blankOrder.customerName).toBe('Snowcone Fan');
-    expect(blankOrder.cardDisplay).toBe('Play Card');
+    expect(blankOrder.cardDisplay).toBe('Saved Card');
 
     const sillyOrder = createFakeOrder(
       cart,

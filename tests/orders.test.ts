@@ -33,7 +33,7 @@ describe('orders and admin prep summary', () => {
       { randomNumber: 3333, now },
     );
     expect(fallback.customerName).toBe('Snowcone Fan');
-    expect(fallback.cardDisplay).toBe('Play Card');
+    expect(fallback.cardDisplay).toBe('Saved Card');
   });
 
   it('computes pending vs total flavor counts and updates when orders are marked made or deleted', () => {

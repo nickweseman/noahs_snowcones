@@ -3,8 +3,10 @@
 Noah's Snowcones: a super stripped-down, kid-friendly pretend ecommerce storefront. Snowcones are
 $2 for one flavor or $2.50 for half & half (two flavors in one cone). The four flavors are Grape,
 Tiger's Blood, Lemon Lime, and Cotton Candy. Checkout has a Customer Name field, a zero-validation
-play credit card form (never display the word "fake" in the UI), and optional coupon codes. A
-same-URL Admin Portal shows daily prep counts, all orders from every phone, and a coupon manager,
+card form with a "Use Saved Card" autofill button (never display "fake", "play", or "pretend" in
+the UI), and optional coupon codes. The storefront supports light/dark mode and shows a scannable
+QR code for `snowcones.nickweseman.com`. A same-URL Admin Portal (gated by admin code `22`) shows
+daily prep counts, all orders from every phone, a printable QR stand sign, and a coupon manager,
 backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) at
 `snowcones.nickweseman.com` (public, no Cloudflare Access, no secrets). Read `SPEC.md` for scope.
 
@@ -16,33 +18,40 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   coupons, custom domain `https://snowcones.nickweseman.com` attached (public, no Cloudflare
   Access), and added to the maker-checker watch list (`C:\Users\nickw\makerchecker\config.json`)
   with all 5 labels (`needs-maker`, `needs-checker`, `needs-nick`, `approved`, `fast-lane`).
-- **Tests:** `npm test` **20/20** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
-  `tests/coupons.test.ts` 3, `tests/halfAndHalf.test.ts` 5, `tests/api.test.ts` 4).
-  `npm run typecheck` (covering `src`, `functions`, `tests`) and `npm run build` pass.
+- **Tests:** `npm test` **23/23** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
+  `tests/coupons.test.ts` 3, `tests/halfAndHalf.test.ts` 5, `tests/api.test.ts` 4,
+  `tests/features.test.ts` 3). `npm run typecheck` (covering `src`, `functions`, `tests`) and
+  `npm run build` pass.
 - **Browser-verified** in the agent's built-in Chromium (`npx vite preview --host 127.0.0.1 --port
-  4173`, zero console errors, through commit `ff64c43`): shop, half & half (mode toggle,
-  split-color art, `$2.50` pricing, `1/2 Grape + 1/2 Cotton Candy` labels, 0.5/0.5 prep counts),
-  Customer Name + checkout, Admin Portal (prep counts, Mark Made), Cotton Candy, coupon `FREE` →
-  `$0`, and iPhone-sized viewport (`390×844`) layout across all screens.
+  4173`, `390×844` iPhone viewport, zero JS console errors): homepage + Share QR code card,
+  light/dark mode toggle (QR frame stays white with black modules in dark mode), cart + checkout
+  (`Quick & Easy Checkout`, `Use Saved Card`, zero "Play"/"Pretend"/"Fake" text), and Admin
+  Portal code gate (`99` rejected, `22` unlocks, `Total Sales`, `Shop QR Code` + `Print QR Sign`
+  button).
 - **Live-verified** on `https://snowcones.nickweseman.com` (`07374bc`): `/` returns HTTP 200
   (`Cache-Control: no-cache`, no Cloudflare Access, no Web Analytics beacon), `/api/health` returns
   `{"ok":true,"db":"ok"}`, and full `POST → GET → PATCH → DELETE` round-trips for `/api/orders`
   (including half & half) and `/api/coupons` succeed against D1 (`noahs-snowcones-db`, UUID
   `edde56b2-d223-487c-82b1-cc96b7a2ebb6`) and were cleaned up.
-- **Not visually re-checked in browser since `ff64c43`:** holiday falling snowcones overlay
-  (`0e00b39`) and Admin Portal sync banner / Refresh button (`07374bc`) are verified by unit tests,
-  typecheck, build, and live API smoke tests only.
-- **Never tested** in Nick's Edge or on an iPhone (Safari).
+- **Real-device verification pending:** Edge on iOS fix (moving `.snowcone-sky` to `z-index: 0`
+  behind `.main`, removing `will-change: transform` / `translate3d` / `backdrop-filter`), light/dark
+  mode, QR scanning from screen and printed paper, and Admin Portal code `22` need real-device
+  checks on iOS Edge + iPhone Safari + physical printer.
 - **Deploy path:** Push to `master` = auto-deploy on Cloudflare Pages (`noahs-snowcones`,
   `npm run build` → `dist`) to `https://snowcones.nickweseman.com`. Rollback via Cloudflare Pages
   deployments or `git revert` on `master`.
 
 ## Where work picks up next
 
-1. **Real-device verification (Nick):** Open `https://snowcones.nickweseman.com` on two phones (or
-   iPhone Safari + Windows Edge), place an order on one phone, and verify it appears automatically
-   in the Admin Portal on the other device; check the `Build <sha>` footer and holiday falling
-   snowcones.
+1. **Real-device verification (Nick):**
+   - Open `https://snowcones.nickweseman.com` in **Edge on iOS** and confirm the full storefront
+     renders cleanly (not just the floating snowcones) and check the `Build <sha>` footer.
+   - Test the light/dark mode toggle (`🌙` / `☀️`) and scan the homepage QR code with another
+     phone camera.
+   - Open **Admin Portal**, enter code `22`, tap **Print QR Sign**, and verify the printed poster
+     scans cleanly to `https://snowcones.nickweseman.com`.
+   - Place an order on one phone and confirm it appears automatically in the Admin Portal on
+     another device.
 
 ## Layout
 
@@ -65,11 +74,17 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   carry `secondFlavorId/secondFlavorName` for half & half; `couponCode` if used). `localStorage`
   key `noahs_snowcones_orders_v1`. `getPrepSummary` splits half & half 0.5/0.5 per flavor;
   `toggleOrderStatus`, `deleteOrder`, `formatOrderTime`.
+- `src/adminAuth.ts`: Admin Portal access code (`ADMIN_ACCESS_CODE = '22'`, `isValidAdminCode`).
+- `src/theme.ts`: Light/dark theme persistence (`noahs_snowcones_theme_v1`) with system preference
+  fallback.
+- `src/components/ShopQrCode.tsx`: Offline vector SVG QR code generator (via `qrcode` matrix) for
+  `https://snowcones.nickweseman.com`, always rendered black-on-white with a 4-module quiet zone.
 - `src/components/SnowconeArt.tsx`: SVG snowcone; optional `secondFlavor` draws a left/right split
   dome (clip paths with `useId` for unique ids).
 - `src/components/FallingSnowcones.tsx`: Holiday falling baby snowcones overlay (15 small SVG cones
-  cycling through single and half & half flavors, `pointer-events: none`, pure CSS fall + sway,
-  hidden for `prefers-reduced-motion` and print).
+  cycling through single and half & half flavors, `pointer-events: none`, `z-index: 0` behind page
+  content, 2D CSS fall + sway without `will-change` for iOS WKWebView stability, hidden for
+  `prefers-reduced-motion` and print).
 - `wrangler.jsonc`: Cloudflare Pages config declaring D1 binding `DB` (`noahs-snowcones-db`).
 - `migrations/0001_init.sql`: D1 schema for `orders` and `coupons`.
 - `functions/api/_db.ts`, `health.ts`, `orders.ts`, `orders/[id].ts`, `coupons.ts`,
@@ -88,7 +103,10 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
 ## Rules (do not regress)
 
 - Keep the UI super stripped down, big, colorful, and kid-friendly.
-- Never add credit card validation to checkout, and never display the word "fake" anywhere in the UI.
+- Never add credit card validation to checkout, and never display the words "fake", "play", or
+  "pretend" anywhere in the customer-facing UI (use "Use Saved Card" for autofill and "Total Sales"
+  in Admin Portal).
+- Admin Portal requires code `22` to unlock and re-locks when returning to the Shop.
 - Prices: $2 single, $2.50 half & half; a coupon overrides every cone's price (including $0).
 - Keep `CLAUDE.md` as the single line `@AGENTS.md`.
 - Keep the non-printing `Build <7-char sha>` footer.
@@ -113,7 +131,8 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
 - **No MCP server** — declined 2026-12-30 — simple public storefront, not needed.
 - **No Cloudflare Access** — declined 2026-12-30 — intentionally public like `boxes.nickweseman.com`.
 - **iPhone target (not iPad)** — decided 2026-12-30 — overrides the global iPad default.
-- **Never display the word "fake" in the UI** — decided 2026-12-30 — it's already obvious it's for fun.
+- **Never display "fake", "play", or "pretend" in the UI** — decided 2026-12-30 — keep the shop
+  feeling like a real snowcone store ("Use Saved Card", "Total Sales").
 
 ## History
 
@@ -136,5 +155,11 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   Functions + D1 (`noahs-snowcones-db`), Admin Portal live auto-refresh (5s) + Refresh button +
   sync status banner, `/api/health` endpoint, 4 API unit tests, and removed all visible "fake"
   wording from the UI.
-- 2026-12-30 (this commit): Finalized session handoff in `AGENTS.md` with live smoke-test results
+- 2026-12-30 `7c02052`: Finalized session handoff in `AGENTS.md` with live smoke-test results
   and decided-items list.
+- 2026-12-30 (this commit): Fixed Edge iOS rendering (moved `.snowcone-sky` to `z-index: 0` behind
+  `.main`, removed `will-change: transform` / `translate3d` / `backdrop-filter`), added light/dark
+  mode toggle (`src/theme.ts`), removed all visible "Play"/"Pretend" copy (changed autofill to
+  `Use Saved Card` and stat to `Total Sales`), added scannable vector QR code
+  (`src/components/ShopQrCode.tsx`) on homepage + Admin Portal with printable QR stand sign
+  (`@media print`), and gated Admin Portal behind code `22` (`src/adminAuth.ts`).

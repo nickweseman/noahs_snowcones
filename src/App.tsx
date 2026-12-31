@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { isValidAdminCode } from './adminAuth';
 import {
   clearRemoteOrders,
   createRemoteOrder,
@@ -22,6 +23,7 @@ import {
   type FakeCardDetails,
 } from './cart';
 import { FallingSnowcones } from './components/FallingSnowcones';
+import { SHOP_DISPLAY_URL, ShopQrCode } from './components/ShopQrCode';
 import { SnowconeArt } from './components/SnowconeArt';
 import {
   deleteCoupon,
@@ -42,6 +44,7 @@ import {
   toggleOrderStatus,
   type StoredOrder,
 } from './orders';
+import { loadTheme, saveTheme, type ThemeMode } from './theme';
 
 type Screen = 'shop' | 'checkout' | 'done' | 'admin';
 
@@ -60,6 +63,10 @@ function formatCouponPriceLabel(pricePerSnowcone: number): string {
 
 export function App() {
   const [screen, setScreen] = useState<Screen>('shop');
+  const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(false);
+  const [adminCodeInput, setAdminCodeInput] = useState<string>('');
+  const [adminCodeError, setAdminCodeError] = useState<string | null>(null);
   const [isHalfAndHalf, setIsHalfAndHalf] = useState<boolean>(false);
   const [selectedFlavorId, setSelectedFlavorId] = useState<string>(FLAVORS[0].id);
   const [secondFlavorId, setSecondFlavorId] = useState<string>(FLAVORS[1].id);
@@ -100,6 +107,15 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    saveTheme(theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'dark' ? '#0f172a' : '#dbeafe');
+    }
+  }, [theme]);
+
+  useEffect(() => {
     saveOrders(orders);
   }, [orders]);
 
@@ -123,7 +139,7 @@ export function App() {
   }, [screen]);
 
   useEffect(() => {
-    if (screen !== 'admin') return;
+    if (screen !== 'admin' || !isAdminUnlocked) return;
     void syncFromServer();
     const timer = window.setInterval(() => {
       if (!document.hidden) {
@@ -131,7 +147,7 @@ export function App() {
       }
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [screen, syncFromServer]);
+  }, [screen, isAdminUnlocked, syncFromServer]);
 
   const selectedFlavor = getFlavorById(selectedFlavorId);
   const selectedSecondFlavor = isHalfAndHalf ? getFlavorById(secondFlavorId) : undefined;
@@ -227,13 +243,32 @@ export function App() {
     }
   }
 
-  function handleFillPlayCard() {
+  function handleFillSavedCard() {
     setCard({
       cardName: customerName.trim() || 'Noah',
       cardNumber: '1234 5678 9012 3456',
       expiry: '12/99',
       cvv: '123',
     });
+  }
+
+  function handleExitAdmin() {
+    setConfirmClearAll(false);
+    setIsAdminUnlocked(false);
+    setAdminCodeInput('');
+    setAdminCodeError(null);
+    setScreen('shop');
+  }
+
+  function handleAdminUnlock(event: React.FormEvent) {
+    event.preventDefault();
+    if (isValidAdminCode(adminCodeInput)) {
+      setIsAdminUnlocked(true);
+      setAdminCodeInput('');
+      setAdminCodeError(null);
+    } else {
+      setAdminCodeError('Wrong code — try again!');
+    }
   }
 
   async function handleCheckoutSubmit(event: React.FormEvent) {
@@ -318,18 +353,17 @@ export function App() {
     ? `linear-gradient(90deg, ${selectedFlavor.accentColor} 0%, ${selectedFlavor.accentColor} 50%, ${selectedSecondFlavor.accentColor} 50%, ${selectedSecondFlavor.accentColor} 100%)`
     : selectedFlavor.accentColor;
 
+  const showPrintPoster = screen === 'admin' && isAdminUnlocked;
+
   return (
-    <div className="page">
+    <div className={`page ${showPrintPoster ? 'has-print-poster' : ''}`}>
       <FallingSnowcones />
       <header className="header">
         <div className="header-inner">
           <button
             type="button"
             className="brand-button"
-            onClick={() => {
-              setConfirmClearAll(false);
-              setScreen('shop');
-            }}
+            onClick={handleExitAdmin}
             aria-label="Noah's Snowcones Home"
           >
             <SnowconeArt flavor={selectedFlavor} secondFlavor={selectedSecondFlavor} size={46} />
@@ -355,10 +389,26 @@ export function App() {
 
             <button
               type="button"
+              className="theme-toggle-btn"
+              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            >
+              {theme === 'dark' ? '☀️' : '🌙'}
+            </button>
+
+            <button
+              type="button"
               className={`admin-nav-btn ${screen === 'admin' ? 'active' : ''}`}
               onClick={() => {
-                setConfirmClearAll(false);
-                setScreen(screen === 'admin' ? 'shop' : 'admin');
+                if (screen === 'admin') {
+                  handleExitAdmin();
+                } else {
+                  setConfirmClearAll(false);
+                  setAdminCodeInput('');
+                  setAdminCodeError(null);
+                  setScreen('admin');
+                }
               }}
             >
               {screen === 'admin' ? '← Shop' : 'Admin Portal'}
@@ -601,14 +651,25 @@ export function App() {
                 </>
               )}
             </section>
+
+            <section className="card qr-card" aria-label="Share this shop">
+              <div className="qr-card-content">
+                <ShopQrCode size={172} />
+                <div className="qr-card-text">
+                  <h3>Share Noah&apos;s Snowcones</h3>
+                  <p className="qr-subtitle">
+                    Scan this code with any phone camera to open the shop!
+                  </p>
+                  <div className="qr-url-pill">{SHOP_DISPLAY_URL}</div>
+                </div>
+              </div>
+            </section>
           </>
         )}
 
         {screen === 'checkout' && (
-          <section className="card checkout-card" aria-label="Pretend checkout">
-            <div className="play-banner">
-              Play Store Checkout — Enter any card you want!
-            </div>
+          <section className="card checkout-card" aria-label="Checkout">
+            <div className="checkout-banner">Quick &amp; Easy Checkout</div>
 
             <div className="checkout-summary">
               <span>
@@ -692,9 +753,9 @@ export function App() {
                 <button
                   type="button"
                   className="secondary-btn fill-btn"
-                  onClick={handleFillPlayCard}
+                  onClick={handleFillSavedCard}
                 >
-                  Use Play Card
+                  Use Saved Card
                 </button>
               </div>
 
@@ -819,7 +880,7 @@ export function App() {
                 </li>
               ))}
               <li className="receipt-total">
-                <span>Total Paid (Pretend!)</span>
+                <span>Total Paid</span>
                 <strong>
                   {completedOrder.totalDollars === 0
                     ? 'FREE ($0)'
@@ -836,7 +897,52 @@ export function App() {
           </section>
         )}
 
-        {screen === 'admin' && (
+        {screen === 'admin' && !isAdminUnlocked && (
+          <section className="card admin-lock-card" aria-label="Admin Portal login">
+            <h2 className="admin-title">Admin Portal</h2>
+            <p className="admin-subtitle">Enter the admin code to open the portal.</p>
+
+            <form className="admin-lock-form" onSubmit={handleAdminUnlock} noValidate>
+              <label className="field">
+                <span>Admin Code</span>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  className="admin-code-input"
+                  value={adminCodeInput}
+                  onChange={(e) => {
+                    setAdminCodeInput(e.target.value);
+                    if (adminCodeError) setAdminCodeError(null);
+                  }}
+                  placeholder="Enter code"
+                  autoComplete="off"
+                  autoFocus
+                />
+              </label>
+
+              {adminCodeError && (
+                <div className="checkout-error" role="alert">
+                  {adminCodeError}
+                </div>
+              )}
+
+              <div className="checkout-actions">
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={handleExitAdmin}
+                >
+                  ← Back to Shop
+                </button>
+                <button type="submit" className="primary-btn pay-btn">
+                  Unlock Admin Portal
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        {screen === 'admin' && isAdminUnlocked && (
           <>
             <section className="card admin-summary-card" aria-label="Today's snowcone prep summary">
               <div className="admin-header-row">
@@ -856,7 +962,7 @@ export function App() {
                   <button
                     type="button"
                     className="secondary-btn"
-                    onClick={() => setScreen('shop')}
+                    onClick={handleExitAdmin}
                   >
                     ← Shop
                   </button>
@@ -882,7 +988,7 @@ export function App() {
                 </div>
                 <div className="stat-box stat-money">
                   <span className="stat-value">{formatPrice(prepSummary.totalDollars)}</span>
-                  <span className="stat-label">Play Money</span>
+                  <span className="stat-label">Total Sales</span>
                 </div>
               </div>
 
@@ -908,6 +1014,29 @@ export function App() {
                     </div>
                   );
                 })}
+              </div>
+            </section>
+
+            <section className="card admin-qr-card" aria-label="Printable shop QR code">
+              <div className="cart-header">
+                <h3>Shop QR Code</h3>
+                <button
+                  type="button"
+                  className="primary-btn print-qr-btn"
+                  onClick={() => window.print()}
+                >
+                  🖨️ Print QR Sign
+                </button>
+              </div>
+              <div className="qr-card-content">
+                <ShopQrCode size={180} />
+                <div className="qr-card-text">
+                  <p className="qr-subtitle">
+                    Show this code on your screen or print a sign for the stand so anyone can scan
+                    and order!
+                  </p>
+                  <div className="qr-url-pill">{SHOP_DISPLAY_URL}</div>
+                </div>
               </div>
             </section>
 
@@ -1016,7 +1145,7 @@ export function App() {
 
               {sortedOrders.length === 0 ? (
                 <p className="empty-cart">
-                  No orders yet! Place a pretend order in the shop and it will show up here.
+                  No orders yet! Orders placed in the shop will show up here.
                 </p>
               ) : (
                 <ul className="order-list">
@@ -1104,6 +1233,26 @@ export function App() {
       </main>
 
       <footer className="build-footer">Build {__BUILD_SHA__}</footer>
+
+      {showPrintPoster && (
+        <section className="print-qr-poster" aria-hidden="true">
+          <div className="print-poster-cones">
+            <SnowconeArt flavor={FLAVORS[0]} size={72} />
+            <SnowconeArt flavor={FLAVORS[1]} secondFlavor={FLAVORS[3]} size={88} />
+            <SnowconeArt flavor={FLAVORS[2]} size={72} />
+          </div>
+          <h1 className="print-poster-title">Noah&apos;s Snowcones</h1>
+          <p className="print-poster-prices">
+            {formatPrice(SNOWCONE_PRICE)} Single · {formatPrice(HALF_AND_HALF_PRICE)} Half &amp;
+            Half
+          </p>
+          <div className="print-poster-qr">
+            <ShopQrCode size={320} />
+          </div>
+          <p className="print-poster-cta">Scan to Order!</p>
+          <p className="print-poster-url">{SHOP_DISPLAY_URL}</p>
+        </section>
+      )}
     </div>
   );
 }

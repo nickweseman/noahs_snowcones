@@ -81,7 +81,7 @@ export function buildOrder(
     totalDollars,
     ...(couponPrice !== null ? { unitPrice: couponPrice } : {}),
     ...(options?.coupon ? { couponCode: options.coupon.code } : {}),
-    cardDisplay: trimmedNumber || 'Play Card',
+    cardDisplay: trimmedNumber || 'Saved Card',
   };
 }
 

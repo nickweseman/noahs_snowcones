@@ -77,7 +77,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     typeof body.couponCode === 'string' && body.couponCode.trim()
       ? body.couponCode.trim().toUpperCase().slice(0, 40)
       : null;
-  const cardDisplay = sanitizeString(body.cardDisplay, 'Play Card', 80);
+  const cardDisplay = sanitizeString(body.cardDisplay, 'Saved Card', 80);
   const status = body.status === 'done' ? 'done' : 'pending';
   const createdAt = sanitizeString(body.createdAt, new Date().toISOString(), 40);
 
