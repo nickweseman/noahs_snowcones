@@ -3,7 +3,7 @@
 A super simple, kid-friendly pretend snowcone shop (`snowcones.nickweseman.com`).
 
 - **Product:** Snowcones, $2 single flavor or $2.50 half & half (two flavors in one cone)
-- **Flavors:** Grape, Tiger's Blood, Lemon Lime, and Cotton Candy
+- **Flavors:** Grape, Tiger's Blood, Lemon Lime, Cotton Candy, and Bring Your Own
 - **Checkout:** Customer Name + zero-validation play credit card form, plus coupon codes
 - **Admin Portal:** Same URL (header button). Daily prep counts per flavor, all orders with
   Mark Made, and a coupon code manager (price override, including free)

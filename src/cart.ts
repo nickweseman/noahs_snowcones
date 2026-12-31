@@ -1,5 +1,8 @@
 import { HALF_AND_HALF_PRICE, SNOWCONE_PRICE, getFlavorById, type Flavor } from './flavors';
 
+/** Most cones allowed on one cart line; the orders API enforces the same limit. */
+export const MAX_ITEM_QUANTITY = 99;
+
 export interface CartItem {
   key: string;
   flavorId: string;
@@ -51,13 +54,15 @@ export function addToCart(
   quantity = 1,
   secondFlavorId?: string,
 ): CartItem[] {
-  const safeQty = Math.max(1, Math.floor(quantity));
+  const safeQty = Math.min(MAX_ITEM_QUANTITY, Math.max(1, Math.floor(quantity)));
   const cleanSecond = secondFlavorId && secondFlavorId !== flavorId ? secondFlavorId : undefined;
   const key = getCartItemKey(flavorId, cleanSecond);
   const existing = cart.find((item) => item.key === key);
   if (existing) {
     return cart.map((item) =>
-      item.key === key ? { ...item, quantity: item.quantity + safeQty } : item,
+      item.key === key
+        ? { ...item, quantity: Math.min(MAX_ITEM_QUANTITY, item.quantity + safeQty) }
+        : item,
     );
   }
   return [
@@ -74,7 +79,9 @@ export function addToCart(
 export function updateQuantity(cart: CartItem[], itemKey: string, delta: number): CartItem[] {
   return cart
     .map((item) =>
-      item.key === itemKey ? { ...item, quantity: item.quantity + delta } : item,
+      item.key === itemKey
+        ? { ...item, quantity: Math.min(MAX_ITEM_QUANTITY, item.quantity + delta) }
+        : item,
     )
     .filter((item) => item.quantity > 0);
 }

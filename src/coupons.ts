@@ -1,3 +1,5 @@
+import { getBrowserStorage } from './storage';
+
 export interface Coupon {
   code: string;
   pricePerSnowcone: number;
@@ -14,7 +16,7 @@ export function roundMoney(amount: number): number {
 }
 
 export function loadCoupons(
-  storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage,
+  storage: Pick<Storage, 'getItem'> | undefined = getBrowserStorage(),
 ): Coupon[] {
   if (!storage) return [];
   try {
@@ -44,7 +46,7 @@ export function loadCoupons(
 
 export function saveCoupons(
   coupons: Coupon[],
-  storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage,
+  storage: Pick<Storage, 'setItem'> | undefined = getBrowserStorage(),
 ): void {
   if (!storage) return;
   try {

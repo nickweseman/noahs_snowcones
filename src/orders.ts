@@ -1,6 +1,7 @@
 import { FLAVORS, getFlavorById } from './flavors';
 import { getItemUnitPrice, type CartItem, type FakeCardDetails } from './cart';
 import { roundMoney, type Coupon } from './coupons';
+import { getBrowserStorage } from './storage';
 
 export type OrderStatus = 'pending' | 'done';
 
@@ -39,6 +40,12 @@ export interface PrepSummary {
 }
 
 export const ORDERS_STORAGE_KEY = 'noahs_snowcones_orders_v1';
+
+/** Orders are readable by anyone, so never keep more than the last 4 digits of what was typed. */
+export function maskCardDisplay(cardDisplay: string): string {
+  const digits = cardDisplay.replace(/\D/g, '');
+  return digits.length > 4 ? `•••• ${digits.slice(-4)}` : cardDisplay;
+}
 
 export function buildOrder(
   cart: CartItem[],
@@ -81,11 +88,11 @@ export function buildOrder(
     totalDollars,
     ...(couponPrice !== null ? { unitPrice: couponPrice } : {}),
     ...(options?.coupon ? { couponCode: options.coupon.code } : {}),
-    cardDisplay: trimmedNumber || 'Saved Card',
+    cardDisplay: maskCardDisplay(trimmedNumber) || 'Saved Card',
   };
 }
 
-export function loadOrders(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): StoredOrder[] {
+export function loadOrders(storage: Pick<Storage, 'getItem'> | undefined = getBrowserStorage()): StoredOrder[] {
   if (!storage) return [];
   try {
     const raw = storage.getItem(ORDERS_STORAGE_KEY);
@@ -107,7 +114,7 @@ export function loadOrders(storage: Pick<Storage, 'getItem'> | undefined = globa
 
 export function saveOrders(
   orders: StoredOrder[],
-  storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage,
+  storage: Pick<Storage, 'setItem'> | undefined = getBrowserStorage(),
 ): void {
   if (!storage) return;
   try {
@@ -194,10 +201,13 @@ export function getPrepSummary(orders: StoredOrder[]): PrepSummary {
   };
 }
 
-export function formatOrderTime(isoString: string): string {
+/** Time only for today's orders; older orders also show the date. */
+export function formatOrderTime(isoString: string, now: Date = new Date()): string {
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleTimeString('en-US', {
+  const isToday = date.toDateString() === now.toDateString();
+  return date.toLocaleString('en-US', {
+    ...(isToday ? {} : { month: 'short', day: 'numeric' }),
     hour: 'numeric',
     minute: '2-digit',
   });

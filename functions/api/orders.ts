@@ -1,5 +1,6 @@
 import { roundMoney } from '../../src/coupons';
-import type { OrderLineItem, StoredOrder } from '../../src/orders';
+import { MAX_ITEM_QUANTITY } from '../../src/cart';
+import { maskCardDisplay, type OrderLineItem, type StoredOrder } from '../../src/orders';
 import { ensureSchema, jsonResponse, rowToOrder, type OrderRow, type PagesContext } from './_db';
 
 function sanitizeString(value: unknown, fallback: string, maxLen: number): string {
@@ -16,7 +17,7 @@ function sanitizeItems(raw: unknown): OrderLineItem[] {
     const obj = item as Record<string, unknown>;
     const flavorId = sanitizeString(obj.flavorId, '', 40);
     const flavorName = sanitizeString(obj.flavorName, '', 60);
-    const quantity = Math.max(1, Math.min(99, Math.floor(Number(obj.quantity) || 0)));
+    const quantity = Math.max(1, Math.min(MAX_ITEM_QUANTITY, Math.floor(Number(obj.quantity) || 0)));
     const subtotal = Math.max(0, roundMoney(Number(obj.subtotal) || 0));
     if (!flavorId || !flavorName) continue;
     const secondFlavorId =
@@ -77,13 +78,22 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     typeof body.couponCode === 'string' && body.couponCode.trim()
       ? body.couponCode.trim().toUpperCase().slice(0, 40)
       : null;
-  const cardDisplay = sanitizeString(body.cardDisplay, 'Saved Card', 80);
+  const cardDisplay = maskCardDisplay(sanitizeString(body.cardDisplay, 'Saved Card', 80));
   const status = body.status === 'done' ? 'done' : 'pending';
   const createdAt = sanitizeString(body.createdAt, new Date().toISOString(), 40);
 
+  // A phone that lost the first response sends the same id again, so a repeat updates that order
+  // instead of adding a second one. Status is left alone in case it was already marked made.
   await context.env.DB.prepare(
     `INSERT INTO orders (id, order_number, customer_name, items_json, total_cones, total_dollars, coupon_code, card_display, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       customer_name = excluded.customer_name,
+       items_json = excluded.items_json,
+       total_cones = excluded.total_cones,
+       total_dollars = excluded.total_dollars,
+       coupon_code = excluded.coupon_code,
+       card_display = excluded.card_display`
   )
     .bind(
       id,

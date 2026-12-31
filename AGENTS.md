@@ -19,9 +19,9 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   coupons, custom domain `https://snowcones.nickweseman.com` attached (public, no Cloudflare
   Access), and added to the maker-checker watch list (`C:\Users\nickw\makerchecker\config.json`)
   with all 5 labels (`needs-maker`, `needs-checker`, `needs-nick`, `approved`, `fast-lane`).
-- **Tests:** `npm test` **24/24** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
+- **Tests:** `npm test` **31/31** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
   `tests/coupons.test.ts` 3, `tests/halfAndHalf.test.ts` 5, `tests/api.test.ts` 4,
-  `tests/features.test.ts` 4). `npm run typecheck` (covering `src`, `functions`, `tests`) and
+  `tests/features.test.ts` 4, `tests/bugfixes.test.ts` 7). `npm run typecheck` (covering `src`, `functions`, `tests`) and
   `npm run build` pass.
 - **Browser-verified** in the agent's built-in Chromium (`npx vite preview --host 127.0.0.1 --port
   4173`, zero JS console errors): redesigned Shop screen + Share QR code card, light/dark mode
@@ -32,6 +32,12 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   `Shop QR Code` + `Print QR Sign` at the bottom of the page). Note: the webview pane rendered at
   ~847px CSS width despite `390×844` viewport sizing, so narrow mobile breakpoints still need
   real-device verification on iPhone.
+- **Bug-fix pass (2026-12-30):** see History for the list. Checked
+  with `npx wrangler@4 pages dev dist` (real Functions + local D1) and the built-in Chromium: lost
+  order response + retry leaves one order, Mark Made survives an overlapping slow poll, coupon
+  created mid-checkout applies, card numbers come back masked. Not checked on a real phone or live.
+- **Known gap:** `/api/orders` and `/api/coupons` have no server-side auth. Code `22` only gates the
+  screen, so anyone who calls the API can read customer names or change/delete orders and coupons.
 - **Live-verified** on `https://snowcones.nickweseman.com` (`07374bc`): `/` returns HTTP 200
   (`Cache-Control: no-cache`, no Cloudflare Access, no Web Analytics beacon), `/api/health` returns
   `{"ok":true,"db":"ok"}`, and full `POST → GET → PATCH → DELETE` round-trips for `/api/orders`
@@ -99,6 +105,10 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
 - `functions/api/_db.ts`, `health.ts`, `orders.ts`, `orders/[id].ts`, `coupons.ts`,
   `coupons/[code].ts`: Cloudflare Pages Functions REST API (`Cache-Control: no-store`, idempotent
   schema check) sharing orders and coupons across all devices.
+- `src/syncGuard.ts`: Decides whether a fetched snapshot may replace on-screen data (rejects ones that
+  overlap a local change or arrive out of order). Every admin/order write goes through
+  `runMutation` in `App.tsx`, which uses it and re-syncs afterward.
+- `src/storage.ts`: `getBrowserStorage()`, safe when the browser blocks `localStorage`.
 - `src/api.ts`: Frontend fetch client for `/api/orders` and `/api/coupons`.
 - `src/App.tsx`: The whole UI in one component, with screens `shop | checkout | done | admin`:
   - Header: brand button, cart pill, light/dark mode toggle (`🌙`/`☀️`), Admin Portal button.
@@ -123,6 +133,9 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   in Admin Portal).
 - Admin Portal requires code `22` to unlock and re-locks when returning to the Shop.
 - Prices: $2 single, $2.50 half & half; a coupon overrides every cone's price (including $0).
+- Never store or return a full typed card number; `maskCardDisplay` keeps the last 4 digits (client,
+  API write, and API read for older rows).
+- A retried order must re-send the same order id; `POST /api/orders` updates on a repeated id.
 - Keep `CLAUDE.md` as the single line `@AGENTS.md`.
 - Keep the non-printing `Build <7-char sha>` footer.
 - Public repo: no family names in code/tests/commits beyond the store name itself; test data generic.
@@ -186,3 +199,10 @@ backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) 
   Unlock button), moved `Shop QR Code` card to the bottom of the Admin Portal, added order filter
   tabs, and completed a full visual polish pass (refined light/dark surfaces, studio hero stage,
   segmented controls, inline SVG icons, horizontal wide card for Bring Your Own).
+- 2026-12-30 (bug-fix pass): Card numbers masked to last 4 (the full number was readable from the
+  public API); Pay retry no longer duplicates an order; polls no longer undo Mark
+  Made/delete/coupon changes; cart lines capped at 99 to match the API (it recorded 99 cones at the
+  full price); coupons created mid-checkout can be applied, Enter applies a coupon, and a withdrawn
+  coupon says so; older orders show their date and "total today" now reads "total ordered" (it was
+  never limited to today); Clear All disarms after 5s; theme follows the system until toggled; app
+  starts when browser storage is blocked.

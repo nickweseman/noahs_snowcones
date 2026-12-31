@@ -1,9 +1,11 @@
+import { getBrowserStorage } from './storage';
+
 export type ThemeMode = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'noahs_snowcones_theme_v1';
 
 export function loadTheme(
-  storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage,
+  storage: Pick<Storage, 'getItem'> | undefined = getBrowserStorage(),
   prefersDark?: boolean,
 ): ThemeMode {
   if (storage) {
@@ -27,7 +29,7 @@ export function loadTheme(
 
 export function saveTheme(
   theme: ThemeMode,
-  storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage,
+  storage: Pick<Storage, 'setItem'> | undefined = getBrowserStorage(),
 ): void {
   if (!storage) return;
   try {

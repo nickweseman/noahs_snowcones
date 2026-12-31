@@ -15,6 +15,7 @@ import {
   saveRemoteCoupon,
 } from './api';
 import {
+  MAX_ITEM_QUANTITY,
   addToCart,
   formatItemLabel,
   formatPrice,
@@ -63,6 +64,7 @@ import {
   toggleOrderStatus,
   type StoredOrder,
 } from './orders';
+import { createSyncGuard } from './syncGuard';
 import { loadTheme, saveTheme, type ThemeMode } from './theme';
 
 type Screen = 'shop' | 'checkout' | 'done' | 'admin';
@@ -115,6 +117,9 @@ export function App() {
 
   const adminResetTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const syncGuardRef = useRef(createSyncGuard());
+  // Kept across failed Pay taps so a retry re-sends the same order instead of a duplicate.
+  const orderAttemptRef = useRef<{ randomNumber: number; now: Date } | null>(null);
   const adminInputRef = useRef<HTMLInputElement | null>(null);
 
   const clearAdminResetTimer = useCallback(() => {
@@ -135,13 +140,16 @@ export function App() {
 
   const syncFromServer = useCallback(async (showSpinner = false) => {
     if (showSpinner) setIsRefreshing(true);
+    const canApply = syncGuardRef.current.beginSync();
     try {
       const [remoteOrders, remoteCoupons] = await Promise.all([
         fetchOrders(),
         fetchCoupons(),
       ]);
-      setOrders(remoteOrders);
-      setCoupons(remoteCoupons);
+      if (canApply()) {
+        setOrders(remoteOrders);
+        setCoupons(remoteCoupons);
+      }
       setSyncState('live');
     } catch {
       setSyncState('offline');
@@ -150,9 +158,22 @@ export function App() {
     }
   }, []);
 
+  /** Runs a server write, then re-syncs so the screen always ends up matching the server. */
+  const runMutation = useCallback(
+    async <T,>(request: () => Promise<T>): Promise<T> => {
+      const endMutation = syncGuardRef.current.beginMutation();
+      try {
+        return await request();
+      } finally {
+        endMutation();
+        void syncFromServer();
+      }
+    },
+    [syncFromServer],
+  );
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    saveTheme(theme);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
       meta.setAttribute('content', theme === 'dark' ? '#0b1120' : '#eff6ff');
@@ -173,6 +194,7 @@ export function App() {
 
   useEffect(() => {
     if (screen === 'checkout') {
+      setCheckoutError(null);
       void fetchCoupons()
         .then((remoteCoupons) => {
           setCoupons(remoteCoupons);
@@ -192,6 +214,12 @@ export function App() {
     }, 5000);
     return () => window.clearInterval(timer);
   }, [screen, isAdminUnlocked, syncFromServer]);
+
+  useEffect(() => {
+    if (!confirmClearAll) return;
+    const timer = window.setTimeout(() => setConfirmClearAll(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [confirmClearAll]);
 
   const selectedFlavor = getFlavorById(selectedFlavorId);
   const selectedSecondFlavor = isHalfAndHalf ? getFlavorById(secondFlavorId) : undefined;
@@ -238,14 +266,32 @@ export function App() {
     toastTimerRef.current = window.setTimeout(() => setJustAdded(null), 1800);
   }
 
-  function handleApplyCoupon() {
+  function handleToggleTheme() {
+    const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    saveTheme(next);
+  }
+
+  async function handleApplyCoupon() {
     const trimmed = couponInput.trim();
     if (!trimmed) {
       setAppliedCouponCode(null);
       setCouponMessage(null);
       return;
     }
-    const match = findCoupon(coupons, trimmed);
+    let match = findCoupon(coupons, trimmed);
+    if (!match) {
+      // The code may have been added in the Admin Portal after this screen loaded.
+      try {
+        const latest = await fetchCoupons();
+        setCoupons(latest);
+        match = findCoupon(latest, trimmed);
+      } catch {
+        setAppliedCouponCode(null);
+        setCouponMessage("Couldn't check that code right now. Tap Apply to try again!");
+        return;
+      }
+    }
     if (!match) {
       setAppliedCouponCode(null);
       setCouponMessage(`No coupon found for "${trimmed.toUpperCase()}".`);
@@ -273,7 +319,7 @@ export function App() {
     setNewCouponCode('');
     setNewCouponPrice('0');
     try {
-      await saveRemoteCoupon(codeToSave, parsedPrice);
+      await runMutation(() => saveRemoteCoupon(codeToSave, parsedPrice));
       setSyncState('live');
     } catch {
       setSyncState('offline');
@@ -283,7 +329,7 @@ export function App() {
   async function handleDeleteCoupon(code: string) {
     setCoupons((prev) => deleteCoupon(prev, code));
     try {
-      await deleteRemoteCoupon(code);
+      await runMutation(() => deleteRemoteCoupon(code));
       setSyncState('live');
     } catch {
       setSyncState('offline');
@@ -360,9 +406,17 @@ export function App() {
     if (submittingOrder) return;
     setSubmittingOrder(true);
     setCheckoutError(null);
-    const draftOrder = buildOrder(cart, customerName, card, { coupon: activeCoupon });
+    orderAttemptRef.current ??= {
+      randomNumber: Math.floor(1000 + Math.random() * 9000),
+      now: new Date(),
+    };
+    const draftOrder = buildOrder(cart, customerName, card, {
+      ...orderAttemptRef.current,
+      coupon: activeCoupon,
+    });
     try {
-      const savedOrder = await createRemoteOrder(draftOrder);
+      const savedOrder = await runMutation(() => createRemoteOrder(draftOrder));
+      orderAttemptRef.current = null;
       setOrders((prev) => [savedOrder, ...prev.filter((o) => o.id !== savedOrder.id)]);
       setSyncState('live');
       setCompletedOrder(savedOrder);
@@ -396,7 +450,7 @@ export function App() {
     const nextStatus = order.status === 'done' ? 'pending' : 'done';
     setOrders((prev) => toggleOrderStatus(prev, order.id));
     try {
-      await patchRemoteOrderStatus(order.id, nextStatus);
+      await runMutation(() => patchRemoteOrderStatus(order.id, nextStatus));
       setSyncState('live');
     } catch {
       setSyncState('offline');
@@ -406,7 +460,7 @@ export function App() {
   async function handleDeleteOrder(orderId: string) {
     setOrders((prev) => deleteOrder(prev, orderId));
     try {
-      await deleteRemoteOrder(orderId);
+      await runMutation(() => deleteRemoteOrder(orderId));
       setSyncState('live');
     } catch {
       setSyncState('offline');
@@ -421,7 +475,7 @@ export function App() {
     setOrders([]);
     setConfirmClearAll(false);
     try {
-      await clearRemoteOrders();
+      await runMutation(() => clearRemoteOrders());
       setSyncState('live');
     } catch {
       setSyncState('offline');
@@ -486,7 +540,7 @@ export function App() {
             <button
               type="button"
               className="theme-toggle-btn"
-              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              onClick={handleToggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
             >
@@ -693,7 +747,7 @@ export function App() {
                   <button
                     type="button"
                     className="qty-btn"
-                    onClick={() => setQty((q) => q + 1)}
+                    onClick={() => setQty((q) => Math.min(MAX_ITEM_QUANTITY, q + 1))}
                     aria-label="More"
                   >
                     +
@@ -848,13 +902,19 @@ export function App() {
                     setCouponInput(e.target.value);
                     if (couponMessage) setCouponMessage(null);
                   }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleApplyCoupon();
+                    }
+                  }}
                   placeholder="Have a coupon code?"
                   autoComplete="off"
                 />
                 <button
                   type="button"
                   className="secondary-btn apply-coupon-btn"
-                  onClick={handleApplyCoupon}
+                  onClick={() => void handleApplyCoupon()}
                 >
                   Apply
                 </button>
@@ -873,6 +933,12 @@ export function App() {
                   >
                     Remove
                   </button>
+                </div>
+              )}
+
+              {appliedCouponCode && !activeCoupon && !couponMessage && (
+                <div className="coupon-error" role="status">
+                  Coupon {appliedCouponCode} isn&apos;t available anymore.
                 </div>
               )}
 
@@ -969,10 +1035,8 @@ export function App() {
                 <button
                   type="button"
                   className="secondary-btn"
-                  onClick={() => {
-                    setCheckoutError(null);
-                    setScreen('shop');
-                  }}
+                  disabled={submittingOrder}
+                  onClick={() => setScreen('shop')}
                 >
                   <ArrowLeftIcon size={16} />
                   <span>Back</span>
@@ -1224,7 +1288,7 @@ export function App() {
                         <div className="prep-flavor-count">
                           <strong>{toMake}</strong> to make
                         </div>
-                        <div className="prep-flavor-day">{totalFlavor} total today</div>
+                        <div className="prep-flavor-day">{totalFlavor} total ordered</div>
                       </div>
                     </div>
                   );
@@ -1392,6 +1456,7 @@ export function App() {
                       type="text"
                       value={newCouponCode}
                       onChange={(e) => setNewCouponCode(e.target.value)}
+                      maxLength={40}
                       placeholder="FREE"
                       autoComplete="off"
                     />

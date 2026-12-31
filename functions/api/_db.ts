@@ -1,5 +1,10 @@
 import type { Coupon } from '../../src/coupons';
-import type { OrderLineItem, OrderStatus, StoredOrder } from '../../src/orders';
+import {
+  maskCardDisplay,
+  type OrderLineItem,
+  type OrderStatus,
+  type StoredOrder,
+} from '../../src/orders';
 
 export interface D1ResultLike<T = Record<string, unknown>> {
   results?: T[];
@@ -106,7 +111,8 @@ export function rowToOrder(row: OrderRow): StoredOrder {
     totalItems: Number(row.total_cones) || 0,
     totalDollars: Number(row.total_dollars) || 0,
     ...(row.coupon_code ? { couponCode: row.coupon_code } : {}),
-    cardDisplay: row.card_display,
+    // Orders saved before masking existed still hold the full typed number.
+    cardDisplay: maskCardDisplay(row.card_display),
     status,
     createdAt: row.created_at,
   };
