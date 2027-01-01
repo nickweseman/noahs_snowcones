@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ADMIN_ACCESS_CODE,
@@ -58,5 +60,15 @@ describe('shop QR code matrix', () => {
     expect(matrix.viewBoxSize).toBe(matrix.size + 8);
     expect(matrix.pathData.length).toBeGreaterThan(200);
     expect(matrix.pathData.startsWith('M')).toBe(true);
+  });
+});
+
+describe('footer game links', () => {
+  it('links to TV Quest browser version and Chungie Games in the footer', () => {
+    const appSource = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+    expect(appSource).toContain('href="https://tvquest.nickweseman.com/"');
+    expect(appSource).toContain('href="https://chungiegames.com/"');
+    expect(appSource).toContain('Chungie Games: free games for kids');
+    expect(appSource).toContain('rel="noopener noreferrer"');
   });
 });

@@ -20,19 +20,23 @@ coupon manager, backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`,
   coupons, custom domain `https://snowcones.nickweseman.com` attached (public, no Cloudflare
   Access), and added to the maker-checker watch list (`C:\Users\nickw\makerchecker\config.json`)
   with all 5 labels (`needs-maker`, `needs-checker`, `needs-nick`, `approved`, `fast-lane`).
-- **Tests:** `npm test` **44/44** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
+- **Tests:** `npm test` **45/45** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
   `tests/coupons.test.ts` 3, `tests/halfAndHalf.test.ts` 5, `tests/api.test.ts` 5,
-  `tests/features.test.ts` 4, `tests/bugfixes.test.ts` 8, `tests/pupCupAndAlerts.test.ts` 7,
+  `tests/features.test.ts` 5, `tests/bugfixes.test.ts` 8, `tests/pupCupAndAlerts.test.ts` 7,
   `tests/shopStatus.test.ts` 4). `npm run typecheck` (covering `src`, `functions`, `tests`) and
   `npm run build` pass.
-- **Latest changes (2027-01-01):** Put the shop into **Closed** mode by default with a cute hanging
-  `SORRY, WE'RE CLOSED` sign, custom `SleepyStandArt` SVG (candy-striped awning, crescent moon &
-  stars, sleepy rainbow snowcone in a polka-dot nightcap, snoozing Pup Cup sidekick, and floating
-  `z z Z`), interactive `Wave Goodnight` dream bubbles, a `Closed for Now` header pill, and a
-  read-only `Our Menu When We Reopen` preview. Added shared D1-backed `/api/status` (`shop_settings`
-  table, `migrations/0002_shop_status.sql`) plus an **Open / Close the Stand** toggle and editable
-  closed-sign message in the Admin Portal (code `22`) so the stand can be reopened anytime from a
-  phone without a deploy.
+- **Latest changes (2027-01-01):**
+  - Added footer links at the bottom of the page (above `Build <sha>`, hidden on print) to the TV
+    Quest browser version (`https://tvquest.nickweseman.com/`) and Chungie Games
+    (`https://chungiegames.com/`).
+  - Put the shop into **Closed** mode by default with a cute hanging
+    `SORRY, WE'RE CLOSED` sign, custom `SleepyStandArt` SVG (candy-striped awning, crescent moon &
+    stars, sleepy rainbow snowcone in a polka-dot nightcap, snoozing Pup Cup sidekick, and floating
+    `z z Z`), interactive `Wave Goodnight` dream bubbles, a `Closed for Now` header pill, and a
+    read-only `Our Menu When We Reopen` preview. Added shared D1-backed `/api/status` (`shop_settings`
+    table, `migrations/0002_shop_status.sql`) plus an **Open / Close the Stand** toggle and editable
+    closed-sign message in the Admin Portal (code `22`) so the stand can be reopened anytime from a
+    phone without a deploy.
 - **Verification (2027-01-01):** All 44 unit tests, `npm run typecheck`, `npm run build`, and a
   consolidated headless Chromium verification against local `npx wrangler@4 pages dev dist`
   (desktop + `390×844` mobile, light + dark mode, `Wave Goodnight`, and full Admin `22` Open ↔
@@ -239,7 +243,9 @@ Brainstormed NYE promo ideas remain in `docs/nye-2026-ideas.md` (unapproved).
 - 2026-12-31 `d2dd8ab`: Added $1 Pup Cup product (3rd tab with custom `PupCupArt` SVG, no flavor picker,
   tracked in Admin prep counts), removed second-line flavor taglines from the Shop UI, and added
   top-of-window Admin Portal new-order popup alerts with a Web Audio chime and mute toggle.
-- 2027-01-01: Added cute Closed storefront mode (defaulting to Closed) with hanging `SORRY, WE'RE
+- 2027-01-01 `8ad740b`: Added cute Closed storefront mode (defaulting to Closed) with hanging `SORRY, WE'RE
   CLOSED` sign, `SleepyStandArt` (sleepy snowcone in a nightcap + snoozing Pup Cup + awning +
   floating `z z Z`), interactive `Wave Goodnight` dream bubbles, read-only menu preview, D1-backed
   `/api/status`, and Admin Portal Open/Closed toggle + closed-sign message editor.
+- 2027-01-01: Added non-printing footer links to TV Quest (`https://tvquest.nickweseman.com/`) and
+  Chungie Games (`https://chungiegames.com/`) above the `Build <sha>` marker.

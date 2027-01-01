@@ -1904,7 +1904,27 @@ export function App() {
         )}
       </main>
 
-      <footer className="build-footer">Build {__BUILD_SHA__}</footer>
+      <footer className="build-footer">
+        <nav className="footer-links" aria-label="More games">
+          <a
+            href="https://tvquest.nickweseman.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="footer-link-pill"
+          >
+            📺 Play TV Quest
+          </a>
+          <a
+            href="https://chungiegames.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="footer-link-pill"
+          >
+            🕹️ Chungie Games: free games for kids
+          </a>
+        </nav>
+        <div className="build-sha">Build {__BUILD_SHA__}</div>
+      </footer>
 
       {showPrintPoster && (
         <section className="print-qr-poster" aria-hidden="true">
