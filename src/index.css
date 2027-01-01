@@ -184,6 +184,16 @@ input:focus-visible {
   color: #7dd3fc;
 }
 
+.closed-header-pill {
+  background: rgba(244, 63, 94, 0.13);
+  color: #be123c;
+}
+
+:root[data-theme='dark'] .closed-header-pill {
+  background: rgba(251, 113, 133, 0.2);
+  color: #fda4af;
+}
+
 .header-actions {
   display: flex;
   align-items: center;
@@ -2164,6 +2174,428 @@ input:focus-visible {
   z-index: 10;
 }
 
+/* Cute Closed Storefront */
+.closed-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+  padding-top: 24px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(251, 207, 232, 0.34), transparent 55%),
+    var(--card);
+}
+
+:root[data-theme='dark'] .closed-card {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(139, 92, 246, 0.24), transparent 58%),
+    var(--card);
+}
+
+.hanging-sign-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: -4px;
+}
+
+.hanging-sign-pin {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fde047, #d97706);
+  border: 2px solid #92400e;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.25);
+  z-index: 2;
+}
+
+.hanging-sign-sway {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: top center;
+  animation: sign-sway 4.4s ease-in-out infinite;
+  margin-top: -5px;
+}
+
+@keyframes sign-sway {
+  0%,
+  100% {
+    transform: rotate(-2.2deg);
+  }
+  50% {
+    transform: rotate(2.2deg);
+  }
+}
+
+.hanging-sign-string {
+  width: 112px;
+  height: 24px;
+  display: block;
+}
+
+.hanging-sign-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 9px 26px 11px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fb7185, #e11d48);
+  color: #ffffff;
+  border: 3px solid #fff1f2;
+  box-shadow:
+    0 10px 22px -6px rgba(225, 29, 72, 0.45),
+    0 0 0 2px rgba(225, 29, 72, 0.24);
+  margin-top: -3px;
+}
+
+.hanging-sign-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.92;
+}
+
+.hanging-sign-word {
+  font-size: 1.42rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  line-height: 1.1;
+  margin-right: -0.14em;
+}
+
+.closed-stage-btn {
+  width: 100%;
+  max-width: 340px;
+  padding: 6px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 26px;
+  transition: transform 0.16s ease;
+}
+
+.closed-stage-btn:hover {
+  transform: scale(1.02);
+}
+
+.closed-stage-btn:active {
+  transform: scale(0.98);
+}
+
+.sleepy-stand-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 12px 22px rgba(15, 23, 42, 0.18));
+}
+
+.sleepy-cone-buddy {
+  animation: sleepy-breathe 3.8s ease-in-out infinite;
+  transform-origin: 128px 150px;
+}
+
+.sleepy-pup-buddy {
+  animation: sleepy-breathe 4.2s ease-in-out infinite 0.6s;
+  transform-origin: 30px 54px;
+}
+
+@keyframes sleepy-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  50% {
+    transform: translateY(-2.5px) scaleY(1.015);
+  }
+}
+
+.sleepy-z {
+  animation: sleepy-z-float 3s ease-in-out infinite;
+}
+
+.sleepy-z-2 {
+  animation-delay: 0.55s;
+}
+
+.sleepy-z-3 {
+  animation-delay: 1.1s;
+}
+
+@keyframes sleepy-z-float {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: translateY(3px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+
+.sleepy-stars {
+  animation: sleepy-twinkle 3.2s ease-in-out infinite;
+}
+
+@keyframes sleepy-twinkle {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.sleepy-dream-bubble {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ede9fe, #fce7f3);
+  color: #4c1d95;
+  border: 1.5px solid #ddd6fe;
+  font-size: 0.94rem;
+  font-weight: 800;
+  box-shadow: var(--shadow-sm);
+  animation: dream-pop 0.25s ease-out;
+}
+
+:root[data-theme='dark'] .sleepy-dream-bubble {
+  background: linear-gradient(135deg, #2e1065, #500724);
+  color: #f5d0fe;
+  border-color: #6d28d9;
+}
+
+@keyframes dream-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.closed-copy {
+  max-width: 480px;
+}
+
+.closed-heading {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--heading);
+}
+
+.closed-subtext {
+  margin: 8px 0 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.wave-goodnight-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding: 10px 20px;
+  font-weight: 800;
+}
+
+.wave-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #f472b6;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.closed-menu-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+}
+
+.closed-menu-header h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--heading);
+}
+
+.closed-menu-prices {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--sky-dark);
+  background: rgba(2, 132, 199, 0.1);
+  padding: 4px 11px;
+  border-radius: 999px;
+}
+
+:root[data-theme='dark'] .closed-menu-prices {
+  background: rgba(14, 165, 233, 0.18);
+  color: #7dd3fc;
+}
+
+.closed-flavor-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.closed-flavor-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-weight: 800;
+  font-size: 0.94rem;
+  color: var(--heading);
+}
+
+/* Admin Stand Open / Closed Controls */
+.admin-stand-status {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-stand-status.is-closed {
+  background: #fff1f2;
+  border-color: #fecdd3;
+}
+
+.admin-stand-status.is-open {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+:root[data-theme='dark'] .admin-stand-status.is-closed {
+  background: #2b101b;
+  border-color: #881337;
+}
+
+:root[data-theme='dark'] .admin-stand-status.is-open {
+  background: #0c2e1b;
+  border-color: #166534;
+}
+
+.admin-stand-status-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-stand-status-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.stand-status-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.stand-status-dot.open {
+  background: #16a34a;
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.2);
+}
+
+.stand-status-dot.closed {
+  background: #e11d48;
+  box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.2);
+}
+
+.admin-stand-status-title {
+  font-size: 1rem;
+  font-weight: 900;
+  color: var(--heading);
+  line-height: 1.2;
+}
+
+.admin-stand-status-sub {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.stand-toggle-btn {
+  white-space: nowrap;
+  padding: 10px 16px;
+}
+
+.closed-note-form {
+  display: flex;
+  gap: 8px;
+}
+
+.closed-note-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--input-bg);
+  color: var(--input-ink);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.save-note-btn {
+  white-space: nowrap;
+  padding: 10px 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hanging-sign-sway,
+  .sleepy-cone-buddy,
+  .sleepy-pup-buddy,
+  .sleepy-z,
+  .sleepy-stars,
+  .sleepy-dream-bubble {
+    animation: none !important;
+  }
+}
+
 /* Print QR Stand Poster */
 @media print {
   :root,
@@ -2432,5 +2864,17 @@ input:focus-visible {
 
   .stat-label {
     font-size: 0.7rem;
+  }
+
+  .closed-heading {
+    font-size: 1.38rem;
+  }
+
+  .closed-flavor-list {
+    grid-template-columns: 1fr;
+  }
+
+  .closed-note-form {
+    flex-direction: column;
   }
 }

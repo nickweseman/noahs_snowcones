@@ -33,8 +33,12 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
 - **Coupon Codes at Checkout:** Optional coupon code input at checkout. A matching Admin Portal
   coupon (case-insensitive) overrides the price of **every** snowcone in the order, single or half &
   half, including `$0` / FREE, and applies to Pup Cups without raising their price above `$1`.
+- **Shop Open / Closed Mode (currently Closed):**
+  - Default storefront state is **Closed**, displaying a kid-friendly hanging **"Sorry, We're Closed"** shop sign, a custom sleepy snowcone + snoozing Pup Cup stand illustration (`SleepyStandArt`) with gentle breathing/swaying animations (respecting `prefers-reduced-motion`), an interactive **Wave Goodnight** dream bubble, and a read-only **"Our Menu When We Reopen"** flavor & price preview.
+  - Shared Open / Closed status and customizable closed-sign headline are stored in Cloudflare D1 (`shop_settings` via `/api/status`) and controlled by an **Open / Close the Stand** toggle + sign editor in the Admin Portal (code `22`).
 - **Admin Portal:** **Admin Portal** button on the same URL, protected by admin code **`22`**
   (re-locks when exiting to the Shop). Shows:
+  - Stand Open / Closed status toggle (`Open the Stand` / `Close the Stand`) and customizable closed-sign message editor.
   - Top-of-window new-order popup alert when new pending orders arrive on sync, with a **View**
     button, dismiss button, and an optional gentle chime with a **Sound On / Muted** toggle.
   - To Make, Total Ordered, Total Sales.
@@ -96,3 +100,7 @@ hosted publicly on Cloudflare Pages at `snowcones.nickweseman.com`.
   flavor picker, tracked in Admin prep counts), remove the second-line flavor description/tagline
   copy from the Shop UI, and add a top-of-window Admin Portal new-order popup with a gentle chime
   and mute toggle (Nick asked).
+- 2027-01-01: Put the stand in **Closed** mode with a cute sleepy snowcone + snoozing Pup Cup
+  stand screen, hanging `CLOSED` sign, interactive `Wave Goodnight` dream bubbles, read-only menu
+  preview, and a shared D1-backed **Open / Close the Stand** toggle + custom sign editor in the
+  Admin Portal (Nick asked).

@@ -11,8 +11,10 @@ import {
   deleteRemoteOrder,
   fetchCoupons,
   fetchOrders,
+  fetchShopStatus,
   patchRemoteOrderStatus,
   saveRemoteCoupon,
+  saveRemoteShopStatus,
 } from './api';
 import {
   MAX_ITEM_QUANTITY,
@@ -27,6 +29,7 @@ import {
   type CartItem,
   type FakeCardDetails,
 } from './cart';
+import { ClosedShopCard } from './components/ClosedShopCard';
 import { FallingSnowcones } from './components/FallingSnowcones';
 import {
   ArrowLeftIcon,
@@ -86,6 +89,14 @@ import {
   toggleOrderStatus,
   type StoredOrder,
 } from './orders';
+import {
+  DEFAULT_CLOSED_MESSAGE,
+  MAX_CLOSED_MESSAGE_LENGTH,
+  loadShopStatus,
+  sanitizeClosedMessage,
+  saveShopStatus,
+  type ShopStatus,
+} from './shopStatus';
 import { createSyncGuard } from './syncGuard';
 import { loadTheme, saveTheme, type ThemeMode } from './theme';
 
@@ -157,9 +168,16 @@ export function App() {
     loadAdminSoundEnabled(),
   );
   const [newOrderAlerts, setNewOrderAlerts] = useState<StoredOrder[]>([]);
+  const [shopStatus, setShopStatus] = useState<ShopStatus>(() => loadShopStatus());
+  const [closedMessageInput, setClosedMessageInput] = useState<string>(
+    () => loadShopStatus().closedMessage,
+  );
+  const [savingShopStatus, setSavingShopStatus] = useState<boolean>(false);
+  const [closedMessageSaved, setClosedMessageSaved] = useState<boolean>(false);
 
   const adminResetTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const statusSavedTimerRef = useRef<number | null>(null);
   const syncGuardRef = useRef(createSyncGuard());
   // Kept across failed Pay taps so a retry re-sends the same order instead of a duplicate.
   const orderAttemptRef = useRef<{ randomNumber: number; now: Date } | null>(null);
@@ -186,6 +204,9 @@ export function App() {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
+      if (statusSavedTimerRef.current !== null) {
+        window.clearTimeout(statusSavedTimerRef.current);
+      }
     };
   }, [clearAdminResetTimer]);
 
@@ -193,13 +214,15 @@ export function App() {
     if (showSpinner) setIsRefreshing(true);
     const canApply = syncGuardRef.current.beginSync();
     try {
-      const [remoteOrders, remoteCoupons] = await Promise.all([
+      const [remoteOrders, remoteCoupons, remoteStatus] = await Promise.all([
         fetchOrders(),
         fetchCoupons(),
+        fetchShopStatus(),
       ]);
       if (canApply()) {
         setOrders(remoteOrders);
         setCoupons(remoteCoupons);
+        setShopStatus(remoteStatus);
         if (isAdminActiveRef.current) {
           if (seenOrderIdsRef.current === null) {
             seenOrderIdsRef.current = new Set(remoteOrders.map((o) => o.id));
@@ -254,7 +277,24 @@ export function App() {
   }, [coupons]);
 
   useEffect(() => {
+    saveShopStatus(shopStatus);
+  }, [shopStatus]);
+
+  useEffect(() => {
+    if (!shopStatus.isOpen && screen === 'checkout') {
+      setScreen('shop');
+    }
+  }, [shopStatus.isOpen, screen]);
+
+  useEffect(() => {
     void syncFromServer();
+    const handleVisibility = () => {
+      if (!document.hidden) {
+        void syncFromServer();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [syncFromServer]);
 
   useEffect(() => {
@@ -278,6 +318,7 @@ export function App() {
     }
     seenOrderIdsRef.current = null;
     setNewOrderAlerts([]);
+    setClosedMessageInput(shopStatus.closedMessage);
     void syncFromServer();
     const timer = window.setInterval(() => {
       if (!document.hidden) {
@@ -368,6 +409,54 @@ export function App() {
     const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
     saveTheme(next);
+  }
+
+  async function handleToggleShopOpen() {
+    if (savingShopStatus) return;
+    const nextStatus: ShopStatus = {
+      isOpen: !shopStatus.isOpen,
+      closedMessage: sanitizeClosedMessage(closedMessageInput),
+    };
+    setShopStatus(nextStatus);
+    setClosedMessageInput(nextStatus.closedMessage);
+    setSavingShopStatus(true);
+    try {
+      const saved = await runMutation(() => saveRemoteShopStatus(nextStatus));
+      setShopStatus(saved);
+      setClosedMessageInput(saved.closedMessage);
+      setSyncState('live');
+    } catch {
+      setSyncState('offline');
+    } finally {
+      setSavingShopStatus(false);
+    }
+  }
+
+  async function handleSaveClosedMessage(event: React.FormEvent) {
+    event.preventDefault();
+    if (savingShopStatus) return;
+    const nextStatus: ShopStatus = {
+      isOpen: shopStatus.isOpen,
+      closedMessage: sanitizeClosedMessage(closedMessageInput),
+    };
+    setShopStatus(nextStatus);
+    setClosedMessageInput(nextStatus.closedMessage);
+    setSavingShopStatus(true);
+    try {
+      const saved = await runMutation(() => saveRemoteShopStatus(nextStatus));
+      setShopStatus(saved);
+      setClosedMessageInput(saved.closedMessage);
+      setSyncState('live');
+      setClosedMessageSaved(true);
+      if (statusSavedTimerRef.current !== null) {
+        window.clearTimeout(statusSavedTimerRef.current);
+      }
+      statusSavedTimerRef.current = window.setTimeout(() => setClosedMessageSaved(false), 2000);
+    } catch {
+      setSyncState('offline');
+    } finally {
+      setSavingShopStatus(false);
+    }
   }
 
   async function handleApplyCoupon() {
@@ -674,15 +763,19 @@ export function App() {
             </span>
             <div className="brand-text">
               <h1>Noah&apos;s Snowcones</h1>
-              <span className="price-pill">
-                {formatPrice(SNOWCONE_PRICE)} Cone · {formatPrice(HALF_AND_HALF_PRICE)} 1/2 &amp;
-                1/2 · {formatPrice(PUP_CUP_PRICE)} Pup Cup
-              </span>
+              {shopStatus.isOpen ? (
+                <span className="price-pill">
+                  {formatPrice(SNOWCONE_PRICE)} Cone · {formatPrice(HALF_AND_HALF_PRICE)} 1/2 &amp;
+                  1/2 · {formatPrice(PUP_CUP_PRICE)} Pup Cup
+                </span>
+              ) : (
+                <span className="price-pill closed-header-pill">Closed for Now</span>
+              )}
             </div>
           </button>
 
           <div className="header-actions">
-            {screen === 'shop' && itemCount > 0 && (
+            {screen === 'shop' && shopStatus.isOpen && itemCount > 0 && (
               <button
                 type="button"
                 className="cart-pill-btn"
@@ -746,7 +839,9 @@ export function App() {
       </header>
 
       <main className="main">
-        {screen === 'shop' && (
+        {screen === 'shop' && !shopStatus.isOpen && <ClosedShopCard status={shopStatus} />}
+
+        {screen === 'shop' && shopStatus.isOpen && (
           <>
             <section className="card product-card" aria-label="Build your snowcone">
               <div className="cone-stage" style={{ background: stageBackground }}>
@@ -1438,6 +1533,63 @@ export function App() {
                   {syncState === 'offline' &&
                     "Offline · Showing cached data from this device"}
                 </span>
+              </div>
+
+              <div className={`admin-stand-status ${shopStatus.isOpen ? 'is-open' : 'is-closed'}`}>
+                <div className="admin-stand-status-top">
+                  <div className="admin-stand-status-info">
+                    <span
+                      className={`stand-status-dot ${shopStatus.isOpen ? 'open' : 'closed'}`}
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <div className="admin-stand-status-title">
+                        {shopStatus.isOpen ? 'Stand is Open' : 'Stand is Closed'}
+                      </div>
+                      <div className="admin-stand-status-sub">
+                        {shopStatus.isOpen
+                          ? 'Customers can pick flavors and place orders'
+                          : 'Showing the sleepy closed sign on the storefront'}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className={
+                      shopStatus.isOpen
+                        ? 'secondary-btn stand-toggle-btn close-stand-btn'
+                        : 'primary-btn stand-toggle-btn open-stand-btn'
+                    }
+                    onClick={() => void handleToggleShopOpen()}
+                    disabled={savingShopStatus}
+                  >
+                    {shopStatus.isOpen ? 'Close the Stand' : 'Open the Stand'}
+                  </button>
+                </div>
+
+                {!shopStatus.isOpen && (
+                  <form className="closed-note-form" onSubmit={(e) => void handleSaveClosedMessage(e)}>
+                    <label className="sr-only" htmlFor="closed-sign-message">
+                      Closed Sign Message
+                    </label>
+                    <input
+                      id="closed-sign-message"
+                      type="text"
+                      value={closedMessageInput}
+                      maxLength={MAX_CLOSED_MESSAGE_LENGTH}
+                      onChange={(e) => setClosedMessageInput(e.target.value)}
+                      placeholder={DEFAULT_CLOSED_MESSAGE}
+                      autoComplete="off"
+                    />
+                    <button
+                      type="submit"
+                      className="secondary-btn save-note-btn"
+                      disabled={savingShopStatus}
+                    >
+                      {closedMessageSaved ? 'Saved!' : 'Save Sign'}
+                    </button>
+                  </form>
+                )}
               </div>
 
               <div className="stats-grid">

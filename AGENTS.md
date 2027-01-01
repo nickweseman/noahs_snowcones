@@ -12,7 +12,7 @@ prep counts (including Pup Cups), all orders from every phone, a printable QR st
 coupon manager, backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`, bound as `DB`) at
 `snowcones.nickweseman.com` (public, no Cloudflare Access, no secrets). Read `SPEC.md` for scope.
 
-## Status (as of 2026-12-31)
+## Status (as of 2027-01-01)
 
 - **Phase 1 & Phase 2:** Built, pushed to public GitHub repo `nickweseman/noahs_snowcones`
   (`master`), connected to Cloudflare Pages (`noahs-snowcones`, `npm run build` → `dist`) with
@@ -20,20 +20,24 @@ coupon manager, backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`,
   coupons, custom domain `https://snowcones.nickweseman.com` attached (public, no Cloudflare
   Access), and added to the maker-checker watch list (`C:\Users\nickw\makerchecker\config.json`)
   with all 5 labels (`needs-maker`, `needs-checker`, `needs-nick`, `approved`, `fast-lane`).
-- **Tests:** `npm test` **39/39** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
-  `tests/coupons.test.ts` 3, `tests/halfAndHalf.test.ts` 5, `tests/api.test.ts` 4,
-  `tests/features.test.ts` 4, `tests/bugfixes.test.ts` 8, `tests/pupCupAndAlerts.test.ts` 7).
-  `npm run typecheck` (covering `src`, `functions`, `tests`) and `npm run build` pass.
-- **Latest changes (2026-12-31):** Added **$1 Pup Cup** as a 3rd tab next to `1 Flavor` and
-  `1/2 & 1/2` (custom `PupCupArt` SVG, no flavor picker, tracked in Admin prep counts, capped at $1
-  under coupons), removed the second-line flavor tagline/description copy from the hero stage and
-  flavor buttons, and added a top-of-window Admin Portal new-order popup alert (with `View` and
-  dismiss buttons, plus a Web Audio 3-note chime and `Sound On` / `Muted` toggle).
-- **Verification (2026-12-31):** All 39 unit tests, `npm run typecheck`, `npm run build`, and a
-  local `npx wrangler@4 pages dev dist` API round-trip (`POST → GET → DELETE` with Pup Cup + Grape
-  against local D1) passed. **Not browser-verified in this session:** the agent's Chromium browser
-  connector failed (`DevToolsActivePort` missing). Live Edge/iPhone UI layout (3-tab switcher, Pup
-  Cup artwork, top alert banner, and Web Audio chime playback) awaits Nick's check after deploy.
+- **Tests:** `npm test` **44/44** (`tests/cart.test.ts` 5, `tests/orders.test.ts` 3,
+  `tests/coupons.test.ts` 3, `tests/halfAndHalf.test.ts` 5, `tests/api.test.ts` 5,
+  `tests/features.test.ts` 4, `tests/bugfixes.test.ts` 8, `tests/pupCupAndAlerts.test.ts` 7,
+  `tests/shopStatus.test.ts` 4). `npm run typecheck` (covering `src`, `functions`, `tests`) and
+  `npm run build` pass.
+- **Latest changes (2027-01-01):** Put the shop into **Closed** mode by default with a cute hanging
+  `SORRY, WE'RE CLOSED` sign, custom `SleepyStandArt` SVG (candy-striped awning, crescent moon &
+  stars, sleepy rainbow snowcone in a polka-dot nightcap, snoozing Pup Cup sidekick, and floating
+  `z z Z`), interactive `Wave Goodnight` dream bubbles, a `Closed for Now` header pill, and a
+  read-only `Our Menu When We Reopen` preview. Added shared D1-backed `/api/status` (`shop_settings`
+  table, `migrations/0002_shop_status.sql`) plus an **Open / Close the Stand** toggle and editable
+  closed-sign message in the Admin Portal (code `22`) so the stand can be reopened anytime from a
+  phone without a deploy.
+- **Verification (2027-01-01):** All 44 unit tests, `npm run typecheck`, `npm run build`, and a
+  consolidated headless Chromium verification against local `npx wrangler@4 pages dev dist`
+  (desktop + `390×844` mobile, light + dark mode, `Wave Goodnight`, and full Admin `22` Open ↔
+  Closed toggle round-trip against local D1 with zero console/network errors) passed. Live Edge /
+  iPhone check on `https://snowcones.nickweseman.com` awaits Nick after deploy.
 - **Previous browser verification (2026-12-30, at `f1475e1`/`ef324f1`):** Core storefront, dark
   mode, checkout, Admin PIN gate, and bug-fix behaviors were verified in headless Chromium against
   `wrangler@4 pages dev dist`. Real-device and print checks were closed by Nick 2026-12-30.
@@ -51,9 +55,10 @@ coupon manager, backed by Cloudflare Pages Functions + D1 (`noahs-snowcones-db`,
 
 ## Where work picks up next
 
-Waiting for Nick to verify the 2026-12-31 live deploy on `https://snowcones.nickweseman.com` (Pup
-Cup $1 tab & art, removed flavor description lines, and Admin Portal top-of-window new-order popup +
-chime on Edge/iPhone). Brainstormed NYE promo ideas remain in `docs/nye-2026-ideas.md` (unapproved).
+Waiting for Nick to verify the 2027-01-01 live deploy on `https://snowcones.nickweseman.com` (cute
+Closed storefront with hanging sign, sleepy snowcone & Pup Cup scene, `Wave Goodnight` dream
+bubbles, light/dark mode, iPhone layout, and Admin Portal `22` Open/Closed toggle + sign editor).
+Brainstormed NYE promo ideas remain in `docs/nye-2026-ideas.md` (unapproved).
 
 ## Layout
 
@@ -102,10 +107,20 @@ chime on Edge/iPhone). Brainstormed NYE promo ideas remain in `docs/nye-2026-ide
 - `tests/pupCupAndAlerts.test.ts` covers Pup Cup pricing/cart/prep counts and Admin new-order alert
   detection, merging, formatting, and chime mute persistence.
 - `wrangler.jsonc`: Cloudflare Pages config declaring D1 binding `DB` (`noahs-snowcones-db`).
-- `migrations/0001_init.sql`: D1 schema for `orders` and `coupons`.
+- `src/shopStatus.ts`: Shared Open / Closed state (`ShopStatus`, `DEFAULT_SHOP_STATUS` defaulting to
+  closed, `DEFAULT_CLOSED_MESSAGE`, `sanitizeClosedMessage`, `loadShopStatus`, `saveShopStatus`,
+  `SLEEPY_DREAMS`, `getNextSleepyDream`).
+- `src/components/SleepyStandArt.tsx`: Custom SVG closed-stand scene (striped awning, moon & stars,
+  sleepy snowcone in a starry nightcap, snoozing Pup Cup sidekick, and floating `z z Z`).
+- `src/components/ClosedShopCard.tsx`: Cute Closed storefront card with swaying hanging `CLOSED`
+  sign, interactive `Wave Goodnight` dream bubbles, and read-only `Our Menu When We Reopen` preview.
+- `tests/shopStatus.test.ts`: Unit tests for closed-by-default status normalization, message
+  sanitization, storage persistence, and sleepy dream cycling.
+- `migrations/0001_init.sql`, `migrations/0002_shop_status.sql`: D1 schema for `orders`, `coupons`,
+  and `shop_settings`.
 - `functions/api/_db.ts`, `health.ts`, `orders.ts`, `orders/[id].ts`, `coupons.ts`,
-  `coupons/[code].ts`: Cloudflare Pages Functions REST API (`Cache-Control: no-store`, idempotent
-  schema check) sharing orders and coupons across all devices.
+  `coupons/[code].ts`, `status.ts`: Cloudflare Pages Functions REST API (`Cache-Control: no-store`,
+  idempotent schema check) sharing orders, coupons, and open/closed shop status across all devices.
 - `src/syncGuard.ts`: Decides whether a fetched snapshot may replace on-screen data (rejects ones that
   overlap a local change or arrive out of order). Every admin/order write goes through
   `runMutation` in `App.tsx`, which uses it and re-syncs afterward.
@@ -221,6 +236,10 @@ chime on Edge/iPhone). Brainstormed NYE promo ideas remain in `docs/nye-2026-ide
   never limited to today); Clear All disarms after 5s; theme follows the system until toggled; app
   starts when browser storage is blocked.
 - 2026-12-30 `ef324f1`: Customer Name required at checkout (inline message, field focused).
-- 2026-12-31: Added $1 Pup Cup product (3rd tab with custom `PupCupArt` SVG, no flavor picker,
+- 2026-12-31 `d2dd8ab`: Added $1 Pup Cup product (3rd tab with custom `PupCupArt` SVG, no flavor picker,
   tracked in Admin prep counts), removed second-line flavor taglines from the Shop UI, and added
   top-of-window Admin Portal new-order popup alerts with a Web Audio chime and mute toggle.
+- 2027-01-01: Added cute Closed storefront mode (defaulting to Closed) with hanging `SORRY, WE'RE
+  CLOSED` sign, `SleepyStandArt` (sleepy snowcone in a nightcap + snoozing Pup Cup + awning +
+  floating `z z Z`), interactive `Wave Goodnight` dream bubbles, read-only menu preview, D1-backed
+  `/api/status`, and Admin Portal Open/Closed toggle + closed-sign message editor.

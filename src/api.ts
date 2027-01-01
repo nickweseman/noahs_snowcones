@@ -1,5 +1,6 @@
 import type { Coupon } from './coupons';
 import type { OrderStatus, StoredOrder } from './orders';
+import { normalizeShopStatus, type ShopStatus } from './shopStatus';
 
 async function parseJson<T>(res: Response): Promise<T> {
   const data = (await res.json()) as T & { error?: string };
@@ -74,4 +75,20 @@ export async function deleteRemoteCoupon(code: string): Promise<void> {
     method: 'DELETE',
   });
   await parseJson<{ ok: boolean }>(res);
+}
+
+export async function fetchShopStatus(): Promise<ShopStatus> {
+  const res = await fetch('/api/status', { cache: 'no-store' });
+  const data = await parseJson<{ status: ShopStatus }>(res);
+  return normalizeShopStatus(data.status);
+}
+
+export async function saveRemoteShopStatus(status: ShopStatus): Promise<ShopStatus> {
+  const res = await fetch('/api/status', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(status),
+  });
+  const data = await parseJson<{ status: ShopStatus }>(res);
+  return normalizeShopStatus(data.status);
 }

@@ -52,6 +52,12 @@ export interface CouponRow {
   updated_at: string;
 }
 
+export interface SettingRow {
+  key: string;
+  value: string;
+  updated_at: string;
+}
+
 const schemaReady = new WeakSet<D1DatabaseLike>();
 
 export async function ensureSchema(db: D1DatabaseLike): Promise<void> {
@@ -77,6 +83,15 @@ export async function ensureSchema(db: D1DatabaseLike): Promise<void> {
       `CREATE TABLE IF NOT EXISTS coupons (
         code TEXT PRIMARY KEY,
         price_per_snowcone REAL NOT NULL,
+        updated_at TEXT NOT NULL
+      )`
+    )
+    .run();
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS shop_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
         updated_at TEXT NOT NULL
       )`
     )

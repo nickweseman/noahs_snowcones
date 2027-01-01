@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { D1DatabaseLike, D1PreparedStatementLike, OrderRow, CouponRow } from '../functions/api/_db';
+import type {
+  CouponRow,
+  D1DatabaseLike,
+  D1PreparedStatementLike,
+  OrderRow,
+  SettingRow,
+} from '../functions/api/_db';
 import { onRequestGet as healthGet } from '../functions/api/health';
 import {
   onRequestDelete as ordersClear,
@@ -15,10 +21,16 @@ import {
   onRequestPost as couponsPost,
 } from '../functions/api/coupons';
 import { onRequestDelete as couponDelete } from '../functions/api/coupons/[code]';
+import {
+  onRequestGet as statusGet,
+  onRequestPut as statusPut,
+} from '../functions/api/status';
+import { DEFAULT_CLOSED_MESSAGE } from '../src/shopStatus';
 
 function createMockD1(): D1DatabaseLike {
   const orders = new Map<string, OrderRow>();
   const coupons = new Map<string, CouponRow>();
+  const settings = new Map<string, SettingRow>();
 
   return {
     prepare(query: string): D1PreparedStatementLike {
@@ -37,6 +49,11 @@ function createMockD1(): D1DatabaseLike {
           }
           if (query.includes('FROM coupons')) {
             const list = [...coupons.values()].sort((a, b) => a.code.localeCompare(b.code));
+            return { results: list as unknown as T[], success: true };
+          }
+          if (query.includes('FROM shop_settings')) {
+            const keys = new Set(args.map((a) => String(a)));
+            const list = [...settings.values()].filter((row) => keys.size === 0 || keys.has(row.key));
             return { results: list as unknown as T[], success: true };
           }
           return { results: [], success: true };
@@ -84,6 +101,13 @@ function createMockD1(): D1DatabaseLike {
             coupons.set(row.code, row);
           } else if (query === 'DELETE FROM coupons WHERE code = ?') {
             coupons.delete(String(args[0]));
+          } else if (query.startsWith('INSERT INTO shop_settings')) {
+            const row: SettingRow = {
+              key: String(args[0]),
+              value: String(args[1]),
+              updated_at: String(args[2]),
+            };
+            settings.set(row.key, row);
           }
           return { success: true };
         },
@@ -239,5 +263,42 @@ describe('shared Pages Functions API', () => {
       })
     ).json()) as { coupons: unknown[] };
     expect(afterDel.coupons).toHaveLength(0);
+  });
+
+  it('defaults /api/status to closed and persists open/closed updates with custom message', async () => {
+    const db = createMockD1();
+    const initialRes = await statusGet({
+      request: new Request('https://snowcones.nickweseman.com/api/status'),
+      env: { DB: db },
+      params: {},
+    });
+    expect(initialRes.status).toBe(200);
+    expect(initialRes.headers.get('Cache-Control')).toBe('no-store');
+    expect(await initialRes.json()).toEqual({
+      status: { isOpen: false, closedMessage: DEFAULT_CLOSED_MESSAGE },
+    });
+
+    const updateRes = await statusPut({
+      request: new Request('https://snowcones.nickweseman.com/api/status', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isOpen: true, closedMessage: 'Back next weekend!' }),
+      }),
+      env: { DB: db },
+      params: {},
+    });
+    expect(updateRes.status).toBe(200);
+    expect(await updateRes.json()).toEqual({
+      status: { isOpen: true, closedMessage: 'Back next weekend!' },
+    });
+
+    const rereadRes = await statusGet({
+      request: new Request('https://snowcones.nickweseman.com/api/status'),
+      env: { DB: db },
+      params: {},
+    });
+    expect(await rereadRes.json()).toEqual({
+      status: { isOpen: true, closedMessage: 'Back next weekend!' },
+    });
   });
 });
